@@ -1,0 +1,8 @@
+{
+  "_说明": "把这个文件复制成 llm_config.json，填上自己的 key。没填也能跑，只是输出原文片段而不是整理过的回答。",
+  "_智谱GLM": "base_url 填 https://open.bigmodel.cn/api/paas/v4 ，model 填 glm-4.7-flash",
+  "_DeepSeek": "base_url 填 https://api.deepseek.com/v1 ，model 填 deepseek-chat",
+  "api_key": "",
+  "base_url": "https://open.bigmodel.cn/api/paas/v4",
+  "model": "glm-4.7-flash"
+}
