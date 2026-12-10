@@ -109,6 +109,16 @@ python web_ui.py          # 然后打开 http://127.0.0.1:8765
 `web_ui.py` 只用标准库 `http.server`，检索直接调 `rag_core.search`、生成直接调
 `ask.call_llm`，和命令行共用同一套逻辑，没有第二份实现。
 
+## Mini Agent（工具调用）
+
+在检索问答之上做了一个 Agent：模型拿到两个只读工具（检索文档 / 查 SQLite），自己决定调哪个、传什么参数、要不要再来一轮，不再是固定三步流水线。完整说明见 [agent/README.md](agent/README.md)。
+
+```bash
+python agent/agent.py --verbose "质检报告开头写的脚本定位思路是什么？另外用数据库查一下实际超过0.92的框有几张"
+```
+
+`--verbose` 打印每一轮的工具调用轨迹。实测中发现 `glm-4-flash` 会在没查库时编出数字，光靠提示词压不住，于是加了一层确定性护栏：答案声称了数据库数字、工具轨迹里却没有对应调用，就打回补查。上面那条命令能看到第 2 轮拦截、第 3 轮补查拿到真实值 8——**用可验证的工具轨迹做硬校验，而不是靠 prompt 求它别幻觉**。
+
 ## 目录
 
 ```
@@ -116,6 +126,7 @@ build_index.py    建索引
 rag_core.py       切片、分词、打分、召回
 ask.py            问答入口（含 OpenAI 兼容调用）
 web_ui.py         本地问答网页（标准库 http.server）
+agent/            工具调用型 Mini Agent（文档检索 + SQLite 两个只读工具）
 eval_rag.py       20 条评测与三种打分对比
 questions.jsonl   评测集
 corpus/           13 份原始文档
