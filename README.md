@@ -94,12 +94,28 @@ python eval_rag.py --verbose     # 逐条看命中情况
 
 **免费档的已知问题**：`glm-4.7-flash` 高峰期返回 `code 1305 该模型当前访问量过大`，`glm-4-flash` 与 `glm-4-flash-250414` 均可正常调用（前者更稳）。`glm-4.7-flash` 带推理，`max_tokens` 给小了会返回**空字符串**而不是报错，容易误判成接口故障。`ask.py` 对 429 做了退避重试，并打印服务端返回的原始报错。
 
+## 网页演示
+
+本地起一个问答页，不用装任何依赖：
+
+```bash
+python web_ui.py          # 然后打开 http://127.0.0.1:8765
+```
+
+页面一次给出三样东西：生成的回答（或原文的原文片段）、融合检索的 top-3 依据、以及
+同一问题在 TF-IDF / BM25 / 融合三路上的 top-3 文件名对比。第三块是刻意做的——
+"为什么最后用融合"用文字说不清，把三路结果并排放出来，差异一眼可见。
+
+`web_ui.py` 只用标准库 `http.server`，检索直接调 `rag_core.search`、生成直接调
+`ask.call_llm`，和命令行共用同一套逻辑，没有第二份实现。
+
 ## 目录
 
 ```
 build_index.py    建索引
 rag_core.py       切片、分词、打分、召回
 ask.py            问答入口（含 OpenAI 兼容调用）
+web_ui.py         本地问答网页（标准库 http.server）
 eval_rag.py       20 条评测与三种打分对比
 questions.jsonl   评测集
 corpus/           13 份原始文档
