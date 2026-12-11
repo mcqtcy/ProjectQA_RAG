@@ -21,12 +21,12 @@ INDEX = os.path.join(HERE, "index.json")
 QS = os.path.join(HERE, "questions.jsonl")
 
 
-def evaluate(rows, idx, mode, k):
+def evaluate(rows, idx, mode, k, searcher=None):
     doc1 = ans1 = doc3 = ans3 = 0
     mrr = 0.0
     detail = []
     for r in rows:
-        hits = search(idx, r["q"], k, mode=mode)
+        hits = searcher(idx, r["q"], k) if searcher else search(idx, r["q"], k, mode=mode)
         srcs = r["src"] if isinstance(r["src"], list) else [r["src"]]
         kw = r["kw"].lower()
         d_rank = a_rank = None
@@ -62,6 +62,7 @@ def main():
     ap.add_argument("--k", type=int, default=3)
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--compare", action="store_true", help="两种打分方式一起跑")
+    ap.add_argument("--vec", action="store_true", help="并入向量与 BM25+向量 两路（需先建 vectors.json）")
     args = ap.parse_args()
 
     idx = load_index(INDEX)
@@ -73,11 +74,20 @@ def main():
                 rows.append(json.loads(line))
 
     modes = ["tfidf", "bm25", "hybrid"] if args.compare else [args.mode]
+    searchers = {}
+    if args.vec:
+        from vector_search import load_vectors, search_fused, search_vec
+        store = load_vectors()
+        searchers = {
+            "vec": lambda i, q, k: search_vec(i, q, k, store),
+            "vec-fused": lambda i, q, k: search_fused(i, q, k, store),
+        }
+        modes = modes + ["vec", "vec-fused"]
     print("切片 %d 条 ｜ 问题 %d 条 ｜ top-%d\n" % (idx["meta"]["chunks"], len(rows), args.k))
 
     results = []
     for m in modes:
-        r = evaluate(rows, idx, m, args.k)
+        r = evaluate(rows, idx, m, args.k, searchers.get(m))
         results.append(r)
         if args.verbose:
             print("== %s ==" % m)
