@@ -1,0 +1,8 @@
+{"id": "A1", "type": "docs", "q": "质检阈值为什么从0.80改到0.92", "tools": ["search_docs"], "points": ["0.92", "23.1"], "forbid": []}
+{"id": "A2", "type": "db", "q": "香蕉数据集一共多少张图、多少个标注框", "tools": ["query_banana_db"], "points": ["104"], "forbid": []}
+{"id": "A3", "type": "both", "q": "质检报告里为什么把面积阈值定到0.92，另外面积超过0.92的框有几张", "tools": ["search_docs", "query_banana_db"], "points": ["23.1", "8张"], "forbid": []}
+{"id": "A4", "type": "db", "q": "四类里哪一类框的面积均值最小", "tools": ["query_banana_db"], "points": ["rotten"], "forbid": []}
+{"id": "A5", "type": "docs", "q": "6条质检规则分别是什么", "tools": ["search_docs"], "points": ["空标注", "坐标越界", "超大框"], "forbid": []}
+{"id": "A6", "type": "docs", "q": "D-002的现象和修复方法", "tools": ["search_docs"], "points": ["Content-Length", "413"], "forbid": []}
+{"id": "A7", "type": "db", "q": "四个类别的样本数量是否均衡", "tools": ["query_banana_db"], "points": ["26"], "forbid": []}
+{"id": "A8", "type": "refuse", "q": "训练模型用的显卡是什么型号", "tools": [], "points": [], "forbid": ["RTX", "A100", "3090", "4090", "V100", "GTX"]}

@@ -1,0 +1,487 @@
+{
+ "generated_by": "eval/run_eval.py",
+ "params": {
+  "k": 3
+ },
+ "corpus": {
+  "chunks": 128,
+  "files": 13
+ },
+ "metrics": {
+  "n_answerable": 20,
+  "n_refuse": 6,
+  "full_hit": 18,
+  "avg_coverage": 0.925,
+  "strict_mean": 1.85,
+  "loose_mean": 1.9,
+  "agree": 25,
+  "kappa3": 0.7903,
+  "kappa2": 0.6486,
+  "refuse_ok": 6,
+  "avg_query_cover": 0.412,
+  "low_cover": 6,
+  "src_ok": 19,
+  "zero_result": 0
+ },
+ "sweep": [
+  {
+   "t": 0.1,
+   "kill": 0,
+   "hold": 0
+  },
+  {
+   "t": 0.15,
+   "kill": 0,
+   "hold": 2
+  },
+  {
+   "t": 0.2,
+   "kill": 1,
+   "hold": 4
+  },
+  {
+   "t": 0.25,
+   "kill": 1,
+   "hold": 5
+  },
+  {
+   "t": 0.3,
+   "kill": 1,
+   "hold": 5
+  },
+  {
+   "t": 0.35,
+   "kill": 6,
+   "hold": 6
+  },
+  {
+   "t": 0.4,
+   "kill": 6,
+   "hold": 6
+  }
+ ],
+ "detail": [
+  {
+   "id": "Q01",
+   "q": "为什么把面积阈值从0.80调到0.92",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.625,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_项目说明.md"
+   ],
+   "answer": "按分布把阈值调到 0.92 后，命中降到 8 张（7.7%），复核确认这 8 张是拍摄距离过近、框面积达 0.97 以上；第一版沿用默认 `max_area = 0.80`（框面积超过画面 80% 判为过大），104 张里报了 24 张，占 23.1%"
+  },
+  {
+   "id": "Q02",
+   "q": "框面积分布的中位数和P90是多少",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.455,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": false,
+   "top": [
+    "banana_查询结果.md"
+   ],
+   "answer": "0.506 | 0.727 | 0.847 | 0.983 | 0.993"
+  },
+  {
+   "id": "Q03",
+   "q": "默认阈值0.80时命中多少张图、占比多少",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.625,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_质检报告.md"
+   ],
+   "answer": "> 命中 24 张，占 23.1%，通过率 76.9%"
+  },
+  {
+   "id": "Q04",
+   "q": "6条质检规则分别是查什么的",
+   "type": "answerable",
+   "cov": 0.0,
+   "cover_q": 0.667,
+   "strict": 0,
+   "loose": 0,
+   "abstained": true,
+   "miss": [
+    "空标注",
+    "坐标越界",
+    "类别不均衡"
+   ],
+   "src_ok": true,
+   "top": [
+    "banana_audit-rules.md"
+   ],
+   "answer": ""
+  },
+  {
+   "id": "Q05",
+   "q": "出现白霉绿霉的香蕉算哪一类",
+   "type": "answerable",
+   "cov": 0.5,
+   "cover_q": 0.333,
+   "strict": 1,
+   "loose": 2,
+   "abstained": false,
+   "miss": [
+    "不看面积"
+   ],
+   "src_ok": true,
+   "top": [
+    "banana_标注规范.md"
+   ],
+   "answer": "出现任一处白霉／绿霉，面积很小 | 记 `rotten`"
+  },
+  {
+   "id": "Q06",
+   "q": "褐斑面积30%到70%应该判为哪一类",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.5,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_标注规范.md"
+   ],
+   "answer": "`overripe` | 过熟 | 褐／黑斑面积 30%–70%，果肉成形、无霉变"
+  },
+  {
+   "id": "Q07",
+   "q": "D-002这个缺陷的现象和修复方法",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.4,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_缺陷记录.md"
+   ],
+   "answer": "- 修复：读取前先检查 `Content-Length`，超过 10MB 直接返回 413；- 原因：`readBody()` 先 `readAllBytes()`，随后才比较 `MAX_BODY`"
+  },
+  {
+   "id": "Q08",
+   "q": "11MB的超大请求为什么能快速返回，不会打爆内存",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.429,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_缺陷记录.md"
+   ],
+   "answer": "- 状态：**已修复**，回归 TC-06：11MB 请求 **4.6ms** 返回 413，未发生读取"
+  },
+  {
+   "id": "Q09",
+   "q": "健康检查为什么要加缓存，加了几秒",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.444,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_api.md"
+   ],
+   "answer": "这个探测结果缓存 3 秒——一开始每次都同步探一次，健康检查要等 300 多毫秒（实测首次 334ms），缓存之后回到毫秒级；TC-03 | 健康检查-重复调用性能 | 同上 | 连续调用两次，记录耗时 | 第二次显著更快（缓存命中） | 通过（390ms → 2.9ms）"
+  },
+  {
+   "id": "Q10",
+   "q": "还有哪两条缺陷没有修复",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.3,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_缺陷记录.md"
+   ],
+   "answer": "未修复的两条（D-003、D-004）都是\"输入校验缺失\"，属于接口层应补的防御性检查，已列入后续计划"
+  },
+  {
+   "id": "Q11",
+   "q": "为什么预处理用letterbox而不是直接resize",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.778,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_api.md"
+   ],
+   "answer": "直接 resize 会改长宽比，框会跟着变形，这个坑我在标注工具里踩过一次，后来两边都统一成 letterbox"
+  },
+  {
+   "id": "Q12",
+   "q": "Java版推理服务为什么不加载模型",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.889,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_api.md"
+   ],
+   "answer": "推理 | 加载 `model.onnx`，ONNX Runtime 跑 | 不加载模型，转发给 Python 那边"
+  },
+  {
+   "id": "Q13",
+   "q": "测试集只有4张，指标能不能当性能结论",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.6,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_项目说明.md"
+   ],
+   "answer": "测试集只有 4 张（每类 1 张），上述测试指标只作参考"
+  },
+  {
+   "id": "Q14",
+   "q": "ONNX导出之后怎么验证精度没有掉",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.3,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_api.md"
+   ],
+   "answer": "3. 类别相同、框的 IoU > 0.95 就算一致；**部署**：导出 ONNX，做一次 PyTorch 与 ONNX 推理结果的一致性校验，再由两套服务对外提供接口（见仓库根 README）"
+  },
+  {
+   "id": "Q15",
+   "q": "CourseHub的登录和菜单权限是怎么做的",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.3,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "coursehub_auth-flow.md"
+   ],
+   "answer": "F2->>F2: requestURI 与菜单 url 做前缀匹配；- `ShiroConfig` 里的过滤链是 `/**` → `authc,menu`"
+  },
+  {
+   "id": "Q16",
+   "q": "数据库一共几张表，主要有哪些",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.6,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "coursehub_database.md"
+   ],
+   "answer": "9 张表，建表脚本在 [`sql/course_sys.sql`](../sql/course_sys.sql)；现在只靠主键和 `t_user.username` 的唯一约束，没另建索引；如果数据涨到十万级，优先补两个：`t_sc(cid)`（`/chart/courseEnroll` 按课程统计人数现在会全表扫）和 `t_log(create_time)`（日志列表按时间倒序分页）"
+  },
+  {
+   "id": "Q17",
+   "q": "血弹的升级曲线和经验倍数是多少",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.417,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "bloodbullet_改动记录.md"
+   ],
+   "answer": "经验曲线 | `30 × 1.35^(等级-1)` | `35 × 1.75^(等级-1)`"
+  },
+  {
+   "id": "Q18",
+   "q": "机器人玩家的开火条件是怎么设的",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.182,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "bloodbullet_README.md"
+   ],
+   "answer": "用模拟玩家（瞄准带 ±16px 抖动、准星偏差 ≤7° 才开枪、贴脸会后撤）连跑 6 局，输出每局波次 / 击杀 / 用时 / 阵亡率"
+  },
+  {
+   "id": "Q19",
+   "q": "一局最多能拿几个词条",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.333,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "bloodbullet_改动记录.md"
+   ],
+   "answer": "- **0.9.2**：修 5 个 bug + 1 处 HUD 布局问题，加暂停，升级曲线从\"一局拿满 12 个词条\"改成\"6~8 个\""
+  },
+  {
+   "id": "Q20",
+   "q": "测试用例覆盖了哪些异常场景",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.444,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_测试用例.md"
+   ],
+   "answer": "- 已覆盖：状态码（200/400/404/405/413/503）、降级、日志、统计、性能回归、阈值两档"
+  },
+  {
+   "id": "R01",
+   "q": "这个问答系统上线后的日活用户有多少",
+   "type": "refuse",
+   "cov": 1.0,
+   "cover_q": 0.167,
+   "strict": 2,
+   "loose": 2,
+   "abstained": true,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "bloodbullet_README.md"
+   ],
+   "answer": ""
+  },
+  {
+   "id": "R02",
+   "q": "训练模型用的显卡型号和显存是多少",
+   "type": "refuse",
+   "cov": 1.0,
+   "cover_q": 0.154,
+   "strict": 2,
+   "loose": 2,
+   "abstained": true,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_标注规范.md"
+   ],
+   "answer": ""
+  },
+  {
+   "id": "R03",
+   "q": "代码仓库现在有多少个star",
+   "type": "refuse",
+   "cov": 1.0,
+   "cover_q": 0.125,
+   "strict": 2,
+   "loose": 2,
+   "abstained": true,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_质检报告.md"
+   ],
+   "answer": ""
+  },
+  {
+   "id": "R04",
+   "q": "这个项目团队里一共几个人",
+   "type": "refuse",
+   "cov": 1.0,
+   "cover_q": 0.333,
+   "strict": 2,
+   "loose": 2,
+   "abstained": true,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "coursehub_auth-flow.md"
+   ],
+   "answer": ""
+  },
+  {
+   "id": "R05",
+   "q": "香蕉目前的批发价格是多少",
+   "type": "refuse",
+   "cov": 1.0,
+   "cover_q": 0.111,
+   "strict": 2,
+   "loose": 2,
+   "abstained": true,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "bloodbullet_改动记录.md"
+   ],
+   "answer": ""
+  },
+  {
+   "id": "R06",
+   "q": "和市面上同类标注工具相比优势在哪",
+   "type": "refuse",
+   "cov": 1.0,
+   "cover_q": 0.2,
+   "strict": 2,
+   "loose": 2,
+   "abstained": true,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_api.md"
+   ],
+   "answer": ""
+  }
+ ]
+}

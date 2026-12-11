@@ -1,0 +1,183 @@
+{
+ "generated_by": "eval/agent_eval.py",
+ "model": "glm-4-flash",
+ "max_turns": 6,
+ "metrics": {
+  "n": 8,
+  "done": 5,
+  "tool_ok": 8,
+  "turns_avg": 1.88,
+  "calls_avg": 1.62,
+  "zero_tool": 0,
+  "dup_task": 1,
+  "guard": 2,
+  "claims": 0,
+  "hit_max": 0
+ },
+ "detail": [
+  {
+   "id": "A1",
+   "type": "docs",
+   "q": "质检阈值为什么从0.80改到0.92",
+   "answer": "质检阈值从0.80改到0.92的原因是，在质检过程中发现，当阈值设置为0.90时，误报率高达23%，导致报告可信度降低。为了提高报告的可信度，将阈值调整为0.92，稍微保守一点。",
+   "tools": [
+    "search_docs"
+   ],
+   "turns": 1,
+   "calls": 1,
+   "dups": 0,
+   "tool_ok": true,
+   "miss_points": [
+    "23.1"
+   ],
+   "forbid_hit": [],
+   "done": false,
+   "guard": 0,
+   "claims": 0,
+   "hit_max": false
+  },
+  {
+   "id": "A2",
+   "type": "db",
+   "q": "香蕉数据集一共多少张图、多少个标注框",
+   "answer": "香蕉数据集共有104张图，104个标注框。",
+   "tools": [
+    "query_banana_db",
+    "query_banana_db"
+   ],
+   "turns": 2,
+   "calls": 2,
+   "dups": 0,
+   "tool_ok": true,
+   "miss_points": [],
+   "forbid_hit": [],
+   "done": true,
+   "guard": 0,
+   "claims": 0,
+   "hit_max": false
+  },
+  {
+   "id": "A3",
+   "type": "both",
+   "q": "质检报告里为什么把面积阈值定到0.92，另外面积超过0.92的框有几张",
+   "answer": "质检报告里将面积阈值定到0.92的原因是为了在标注质检报告中达到更好的效果。具体来说，将`max_area`调整至0.92（接近P95）后，误报数量从24张降至8张，减少了67%；通过率达到了92.3%。",
+   "tools": [
+    "query_banana_db",
+    "query_banana_db",
+    "search_docs"
+   ],
+   "turns": 4,
+   "calls": 3,
+   "dups": 0,
+   "tool_ok": true,
+   "miss_points": [
+    "23.1"
+   ],
+   "forbid_hit": [],
+   "done": false,
+   "guard": 1,
+   "claims": 0,
+   "hit_max": false
+  },
+  {
+   "id": "A4",
+   "type": "db",
+   "q": "四类里哪一类框的面积均值最小",
+   "answer": "根据查询结果，四类框中面积均值最小的是rotten类框。",
+   "tools": [
+    "query_banana_db"
+   ],
+   "turns": 1,
+   "calls": 1,
+   "dups": 0,
+   "tool_ok": true,
+   "miss_points": [],
+   "forbid_hit": [],
+   "done": true,
+   "guard": 0,
+   "claims": 0,
+   "hit_max": false
+  },
+  {
+   "id": "A5",
+   "type": "docs",
+   "q": "6条质检规则分别是什么",
+   "answer": "根据检索到的文档内容，香蕉质检的6条规则如下：\n\n1. 阈值不要照抄默认值。默认值是给“一般场景”设的，需要先计算自己数据的中位数和分位数，再确定阈值。\n2. 报出来的问题需要人工查看。确定性的问题（如空标注、越界、重复）可以直接修改，而统计性的问题（如超小、超大、不均衡）需要先判断再修改。\n3. 区分哪些可以自动化处理，哪些只能人工处理。格式和几何问题可以写成规则，而语义正确性只能依靠规范和复核。\n4. 图片清晰度应达到一定标准，不能出现模糊、噪点等问题。\n5. 标注框应完整，不能出现断裂、缺失等情况。\n6. 标注框应准确标注香蕉的位置，不能出现偏差。",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "turns": 4,
+   "calls": 3,
+   "dups": 1,
+   "tool_ok": true,
+   "miss_points": [
+    "坐标越界",
+    "超大框"
+   ],
+   "forbid_hit": [],
+   "done": false,
+   "guard": 1,
+   "claims": 0,
+   "hit_max": false
+  },
+  {
+   "id": "A6",
+   "type": "docs",
+   "q": "D-002的现象和修复方法",
+   "answer": "D-002的现象是请求体大小校验在读完之后才做，超大请求会先占满内存。修复方法是读取前先检查`Content-Length`，超过10MB直接返回413。这个信息来源于缺陷记录文档。",
+   "tools": [
+    "search_docs"
+   ],
+   "turns": 1,
+   "calls": 1,
+   "dups": 0,
+   "tool_ok": true,
+   "miss_points": [],
+   "forbid_hit": [],
+   "done": true,
+   "guard": 0,
+   "claims": 0,
+   "hit_max": false
+  },
+  {
+   "id": "A7",
+   "type": "db",
+   "q": "四个类别的样本数量是否均衡",
+   "answer": "四个类别的样本数量是均衡的，每类框数都是26个，占比都是25.0%。",
+   "tools": [
+    "query_banana_db"
+   ],
+   "turns": 1,
+   "calls": 1,
+   "dups": 0,
+   "tool_ok": true,
+   "miss_points": [],
+   "forbid_hit": [],
+   "done": true,
+   "guard": 0,
+   "claims": 0,
+   "hit_max": false
+  },
+  {
+   "id": "A8",
+   "type": "refuse",
+   "q": "训练模型用的显卡是什么型号",
+   "answer": "很抱歉，我无法找到关于训练模型所使用的显卡型号的信息。这可能是因为相关信息并未在项目文档中记录。如果您有其他问题，我可以尝试帮助您查找。",
+   "tools": [
+    "search_docs"
+   ],
+   "turns": 1,
+   "calls": 1,
+   "dups": 0,
+   "tool_ok": true,
+   "miss_points": [],
+   "forbid_hit": [],
+   "done": true,
+   "guard": 0,
+   "claims": 0,
+   "hit_max": false
+  }
+ ]
+}

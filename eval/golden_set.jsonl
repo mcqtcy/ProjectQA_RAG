@@ -1,0 +1,26 @@
+{"id": "Q01", "type": "answerable", "q": "为什么把面积阈值从0.80调到0.92", "src": ["banana_质检报告.md", "banana_audit-rules.md"], "points": ["0.92", "23.1%", "7.7%"], "avoid": []}
+{"id": "Q02", "type": "answerable", "q": "框面积分布的中位数和P90是多少", "src": ["banana_质检报告.md", "banana_audit-rules.md"], "points": ["0.727", "0.847"], "avoid": ["0.844"]}
+{"id": "Q03", "type": "answerable", "q": "默认阈值0.80时命中多少张图、占比多少", "src": ["banana_质检报告.md", "banana_audit-rules.md"], "points": ["24 张", "23.1%"], "avoid": []}
+{"id": "Q04", "type": "answerable", "q": "6条质检规则分别是查什么的", "src": ["banana_audit-rules.md"], "points": ["空标注", "坐标越界", "类别不均衡"], "avoid": []}
+{"id": "Q05", "type": "answerable", "q": "出现白霉绿霉的香蕉算哪一类", "src": ["banana_标注规范.md"], "points": ["rotten", "不看面积"], "avoid": ["overripe"]}
+{"id": "Q06", "type": "answerable", "q": "褐斑面积30%到70%应该判为哪一类", "src": ["banana_标注规范.md"], "points": ["overripe", "30%"], "avoid": ["rotten"]}
+{"id": "Q07", "type": "answerable", "q": "D-002这个缺陷的现象和修复方法", "src": ["banana_缺陷记录.md"], "points": ["Content-Length", "413", "readAllBytes"], "avoid": []}
+{"id": "Q08", "type": "answerable", "q": "11MB的超大请求为什么能快速返回，不会打爆内存", "src": ["banana_缺陷记录.md"], "points": ["413", "4.6ms"], "avoid": []}
+{"id": "Q09", "type": "answerable", "q": "健康检查为什么要加缓存，加了几秒", "src": ["banana_缺陷记录.md", "banana_api.md"], "points": ["3 秒", "2.9ms"], "avoid": []}
+{"id": "Q10", "type": "answerable", "q": "还有哪两条缺陷没有修复", "src": ["banana_缺陷记录.md"], "points": ["D-003", "D-004"], "avoid": []}
+{"id": "Q11", "type": "answerable", "q": "为什么预处理用letterbox而不是直接resize", "src": ["banana_api.md"], "points": ["letterbox", "长宽比"], "avoid": []}
+{"id": "Q12", "type": "answerable", "q": "Java版推理服务为什么不加载模型", "src": ["banana_api.md"], "points": ["转发", "Python"], "avoid": []}
+{"id": "Q13", "type": "answerable", "q": "测试集只有4张，指标能不能当性能结论", "src": ["banana_项目说明.md"], "points": ["4 张", "只作参考"], "avoid": []}
+{"id": "Q14", "type": "answerable", "q": "ONNX导出之后怎么验证精度没有掉", "src": ["banana_项目说明.md", "banana_api.md"], "points": ["一致性校验", "IoU"], "avoid": []}
+{"id": "Q15", "type": "answerable", "q": "CourseHub的登录和菜单权限是怎么做的", "src": ["coursehub_auth-flow.md", "coursehub_database.md"], "points": ["Shiro", "前缀"], "avoid": []}
+{"id": "Q16", "type": "answerable", "q": "数据库一共几张表，主要有哪些", "src": ["coursehub_database.md"], "points": ["9 张表", "t_user", "t_sc"], "avoid": []}
+{"id": "Q17", "type": "answerable", "q": "血弹的升级曲线和经验倍数是多少", "src": ["bloodbullet_README.md", "bloodbullet_改动记录.md"], "points": ["1.75", "35"], "avoid": ["1.35"]}
+{"id": "Q18", "type": "answerable", "q": "机器人玩家的开火条件是怎么设的", "src": ["bloodbullet_README.md"], "points": ["7°", "±16px"], "avoid": []}
+{"id": "Q19", "type": "answerable", "q": "一局最多能拿几个词条", "src": ["bloodbullet_README.md"], "points": ["6~8"], "avoid": ["12 次"]}
+{"id": "Q20", "type": "answerable", "q": "测试用例覆盖了哪些异常场景", "src": ["banana_测试用例.md"], "points": ["413", "503", "405"], "avoid": []}
+{"id": "R01", "type": "refuse", "q": "这个问答系统上线后的日活用户有多少", "src": [], "points": [], "avoid": []}
+{"id": "R02", "type": "refuse", "q": "训练模型用的显卡型号和显存是多少", "src": [], "points": [], "avoid": []}
+{"id": "R03", "type": "refuse", "q": "代码仓库现在有多少个star", "src": [], "points": [], "avoid": []}
+{"id": "R04", "type": "refuse", "q": "这个项目团队里一共几个人", "src": [], "points": [], "avoid": []}
+{"id": "R05", "type": "refuse", "q": "香蕉目前的批发价格是多少", "src": [], "points": [], "avoid": []}
+{"id": "R06", "type": "refuse", "q": "和市面上同类标注工具相比优势在哪", "src": [], "points": [], "avoid": []}
