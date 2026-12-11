@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 index.json
 llm_config.json
+vectors.json
+kb_meta.json
