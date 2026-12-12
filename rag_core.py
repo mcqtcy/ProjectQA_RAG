@@ -156,8 +156,9 @@ def chunk_body(body):
 
 
 def build_index(corpus_dir):
-    """读语料目录下所有 .md，切片并统计词频。"""
-    files = sorted(f for f in os.listdir(corpus_dir) if f.lower().endswith(".md"))
+    """读语料目录下所有 .md，切片并统计词频。README.md 是目录说明，不进语料。"""
+    files = sorted(f for f in os.listdir(corpus_dir)
+                   if f.lower().endswith(".md") and f.lower() != "readme.md")
     chunks = []
     for fn in files:
         with open(os.path.join(corpus_dir, fn), encoding="utf-8") as f:
