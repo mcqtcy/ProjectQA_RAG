@@ -25,6 +25,8 @@ from ask import INDEX, TOP_K, call_llm, build_context
 from agent.run_log import record as record_run, read as read_runs, summary as summarize_runs
 
 PORT = 8765
+MAX_Q = 500                        # 问题长度上限，防止超长输入拖慢检索
+MAX_BODY = 16 * 1024               # 请求体上限 16KB
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 MODES = (
@@ -42,44 +44,72 @@ PAGE = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>项目文档问答 · 本地演示</title>
 <style>
+:root{
+  --primary:#3b6fed;--primary-dark:#2f5bd4;--primary-soft:#eef3ff;
+  --bg:#f5f6f8;--surface:#fff;--text:#1f2329;--text-2:#555b66;--muted:#8a9099;
+  --line:#e6e9ef;--line-soft:#eef0f4;--radius:10px;--shadow:0 1px 3px rgba(20,30,60,.04),0 8px 24px rgba(20,30,60,.04);
+}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;background:#f5f6f8;color:#1f2329;line-height:1.65}
+body{font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.65;-webkit-font-smoothing:antialiased}
 .wrap{max-width:980px;margin:0 auto;padding:28px 20px 60px}
-h1{font-size:20px;font-weight:600;margin-bottom:4px}
-.sub{color:#8a9099;font-size:13px;margin-bottom:18px}
-.nav{display:flex;gap:18px;margin-bottom:22px;border-bottom:1px solid #e6e9ef;padding-bottom:10px}
-.nav a{color:#8a9099;text-decoration:none;font-size:14px;cursor:pointer}
-.nav a.on{color:#3b6fed;font-weight:600}
+h1{font-size:20px;font-weight:600;margin-bottom:4px;letter-spacing:-.2px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:18px}
+.nav{display:flex;gap:22px;margin-bottom:22px;border-bottom:1px solid var(--line);padding-bottom:0}
+.nav a{color:var(--muted);text-decoration:none;font-size:14px;cursor:pointer;padding-bottom:10px;border-bottom:2px solid transparent;transition:color .15s,border-color .15s}
+.nav a:hover{color:var(--text-2)}
+.nav a.on{color:var(--primary);font-weight:600;border-bottom-color:var(--primary)}
 .bar{display:flex;gap:8px}
-input[type=text],select{flex:1;padding:11px 14px;border:1px solid #d8dce3;border-radius:8px;font-size:14px;outline:none;background:#fff}
-input[type=text]:focus,select:focus{border-color:#3b6fed}
-select{flex:0 0 auto;min-width:170px}
-button{padding:11px 20px;background:#3b6fed;color:#fff;border:0;border-radius:8px;font-size:14px;cursor:pointer}
+input[type=text],select{flex:1;padding:11px 14px;border:1px solid #d8dce3;border-radius:8px;font-size:14px;outline:none;background:var(--surface);transition:border-color .15s,box-shadow .15s;font-family:inherit}
+input[type=text]:focus,select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(59,111,237,.12)}
+select{flex:0 0 auto;min-width:170px;cursor:pointer}
+button{padding:11px 20px;background:var(--primary);color:#fff;border:0;border-radius:8px;font-size:14px;cursor:pointer;transition:background .15s;white-space:nowrap}
+button:hover:not(:disabled){background:var(--primary-dark)}
 button:disabled{background:#a9bce8;cursor:wait}
-.samples{margin-top:10px;color:#8a9099;font-size:12px}
-.samples a{color:#3b6fed;text-decoration:none;margin-right:14px;cursor:pointer}
-.card{background:#fff;border:1px solid #e6e9ef;border-radius:10px;padding:18px 20px;margin-top:18px}
-.card h2{font-size:14px;font-weight:600;margin-bottom:12px;color:#2b3038}
-.answer{white-space:pre-wrap;font-size:14px;line-height:1.8}
-.tag{display:inline-block;background:#eef3ff;color:#3b6fed;border-radius:4px;padding:1px 7px;font-size:12px;margin-right:6px}
-.hit{border-left:3px solid #3b6fed;padding:6px 0 6px 12px;margin:10px 0;font-size:13px}
-.hit .src{color:#3b6fed;font-weight:600}
-.hit .score{color:#8a9099;font-size:12px;margin-left:6px}
-.hit .txt{color:#555b66;margin-top:4px;white-space:pre-wrap;max-height:130px;overflow:auto;font-size:12px}
+.samples{margin-top:10px;color:var(--muted);font-size:12px}
+.samples a{color:var(--primary);text-decoration:none;margin-right:14px;cursor:pointer;display:inline-block;padding:2px 0}
+.samples a:hover{text-decoration:underline}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-top:18px;box-shadow:var(--shadow)}
+.card h2{font-size:14px;font-weight:600;margin-bottom:12px;color:#2b3038;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.card h2 .spacer{flex:1}
+.answer{white-space:pre-wrap;font-size:14px;line-height:1.85}
+.answer mark{background:#fff3c4;color:inherit;padding:0 2px;border-radius:2px}
+.tag{display:inline-block;background:var(--primary-soft);color:var(--primary);border-radius:5px;padding:2px 8px;font-size:12px;font-weight:500}
+.tag.ok{background:#e8f7ee;color:#1a7f37}.tag.warn{background:#fff7ed;color:#c2410c}
+.copy-btn{background:var(--primary-soft);color:var(--primary);border:0;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
+.copy-btn:hover{background:#e2ebff}
+.copy-btn.done{background:#e8f7ee;color:#1a7f37}
+.hit{border-left:3px solid var(--primary);padding:6px 0 6px 12px;margin:10px 0;font-size:13px}
+.hit .src{color:var(--primary);font-weight:600}
+.hit .score{color:var(--muted);font-size:12px;margin-left:6px}
+.hit .txt{color:var(--text-2);margin-top:4px;white-space:pre-wrap;max-height:130px;overflow:auto;font-size:12px}
 table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{text-align:left;padding:7px 10px;border-bottom:1px solid #eef0f4;vertical-align:top}
-th{color:#8a9099;font-weight:500;background:#fafbfc}
-.cmp-col{border-right:1px solid #eef0f4}
-.note{color:#8a9099;font-size:12px;margin-top:10px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+th{color:var(--muted);font-weight:500;background:#fafbfc}
+tr:last-child td{border-bottom:0}
+.cmp-col{border-right:1px solid var(--line-soft)}
+.note{color:var(--muted);font-size:12px;margin-top:10px}
 .kpis{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
-.kpi{background:#fff;border:1px solid #e6e9ef;border-radius:10px;padding:14px 18px;min-width:130px}
-.kpi b{display:block;font-size:22px;color:#3b6fed;font-weight:600}
-.kpi span{font-size:12px;color:#8a9099}
-.bar-row{display:flex;align-items:center;gap:10px;font-size:12px;margin:5px 0}
-.bar-row i{font-style:normal;color:#555b66;min-width:90px}
-.track{background:#eef0f4;border-radius:4px;height:10px;width:180px;overflow:hidden}
-.track div{height:100%;background:#3b6fed}
-code{font-size:12px;color:#555b66;word-break:break-all}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 18px;min-width:130px;box-shadow:var(--shadow)}
+.kpi b{display:block;font-size:22px;color:var(--primary);font-weight:600}
+.kpi span{font-size:12px;color:var(--muted)}
+.bar-row{display:flex;align-items:center;gap:10px;font-size:12px;margin:6px 0}
+.bar-row i{font-style:normal;color:var(--text-2);min-width:90px}
+.track{background:var(--line-soft);border-radius:4px;height:10px;flex:1;max-width:220px;overflow:hidden}
+.track div{height:100%;background:linear-gradient(90deg,var(--primary),#6a95f5);border-radius:4px;transition:width .4s}
+code{font-size:12px;color:var(--text-2);word-break:break-all}
+.skeleton{height:14px;border-radius:5px;background:linear-gradient(90deg,#eef0f4 25%,#f7f8fa 50%,#eef0f4 75%);background-size:200% 100%;animation:shimmer 1.3s infinite;margin:9px 0}
+.skeleton.s1{width:92%}.skeleton.s2{width:76%}.skeleton.s3{width:84%}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.empty{text-align:center;padding:36px 20px;color:var(--muted)}
+.empty .ico{font-size:30px;opacity:.5;margin-bottom:8px}
+@media(max-width:640px){
+  .wrap{padding:20px 14px 48px}
+  .bar{flex-wrap:wrap}.bar input[type=text]{flex:1 1 100%}.bar select{flex:1 1 100%;min-width:0}
+  .nav{gap:16px}.samples a{display:block;margin:4px 0}
+  .card{padding:15px 14px}.kpi{min-width:calc(50% - 6px);flex:1}
+  .track{max-width:none}.bar-row i{min-width:70px}
+  table{font-size:11px}th,td{padding:6px 7px}
+}
 </style>
 </head>
 <body>
@@ -117,6 +147,20 @@ code{font-size:12px;color:#555b66;word-break:break-all}
 </div>
 <script>
 function esc(s){var d=document.createElement('div');d.textContent=(s===undefined||s===null)?'':s;return d.innerHTML;}
+// 把问题里的关键词在（已转义的）文本中标黄；只取长度>=2的词，避免满屏高亮
+function hl(text,q){
+  var t=text;
+  var words=(q.match(/[\u4e00-\u9fa5A-Za-z0-9]{2,}/g)||[]).filter(function(w,i,a){return a.indexOf(w)===i}).slice(0,8);
+  words.forEach(function(w){var e=esc(w);t=t.split(e).join('<mark>'+e+'</mark>')});
+  return t;
+}
+function copyAnswer(btn){
+  var txt=document.getElementById('answer-text').innerText;
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt)}
+  else{var ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta)}
+  btn.textContent='已复制';btn.className='copy-btn done';
+  setTimeout(function(){btn.textContent='复制答案';btn.className='copy-btn'},1600);
+}
 function show(k){
   document.getElementById('page-ask').style.display=k==='ask'?'':'none';
   document.getElementById('page-runs').style.display=k==='runs'?'':'none';
@@ -129,7 +173,7 @@ function ask(q){
   document.getElementById('q').value=q;
   var mode=document.getElementById('mode').value;
   var btn=document.getElementById('go');btn.disabled=true;btn.textContent='检索中…';
-  document.getElementById('out').innerHTML='<div class="card note">正在检索 128 条切片…</div>';
+  document.getElementById('out').innerHTML='<div class="card"><h2>正在检索 128 条切片…</h2><div class="skeleton s1"></div><div class="skeleton s2"></div><div class="skeleton s3"></div></div>';
   var xhr=new XMLHttpRequest();
   xhr.open('POST','/ask',true);
   xhr.setRequestHeader('Content-Type','application/x-www-form-urlencoded');
@@ -139,14 +183,23 @@ function ask(q){
     if(xhr.status!==200){document.getElementById('out').innerHTML='<div class="card note">请求失败：'+xhr.status+'</div>';return;}
     var d=JSON.parse(xhr.responseText);
     if(d.error){document.getElementById('out').innerHTML='<div class="card note">'+esc(d.error)+'</div>';return;}
+    var isEmpty=(d.status==='empty');
     var h='';
-    h+='<div class="card"><h2>回答 <span class="tag">'+esc(d.mode_label)+'</span><span class="tag">'+d.elapsed_ms+'ms</span></h2><div class="answer">'+esc(d.answer)+'</div></div>';
+    h+='<div class="card"><h2>回答 <span class="tag">'+esc(d.mode_label)+'</span>'+
+       '<span class="tag '+(isEmpty?'warn':'ok')+'">'+(isEmpty?'未命中':d.elapsed_ms+'ms')+'</span>'+
+       '<span class="spacer"></span><button class="copy-btn" id="copybtn" onclick="copyAnswer(this)">复制答案</button></h2>'+
+       '<div class="answer" id="answer-text">'+hl(esc(d.answer),q)+'</div></div>';
+    if(!d.selected.length){
+      h+='<div class="card"><div class="empty"><div class="ico">⌕</div><div>知识库里没有相关切片</div>'+
+         '<div class="note">换一个说法，或从上方示例里挑一个问题试试。</div></div></div>';
+    }else{
     h+='<div class="card"><h2>实际用于生成的 top-3 依据</h2>';
     d.selected.forEach(function(x,i){
       h+='<div class="hit"><span class="src">'+(i+1)+'. '+esc(x.source)+' &gt; '+esc(x.crumb)+'</span>'+
          '<span class="score">score '+Number(x.score).toFixed(3)+'</span>'+
-         '<div class="txt">'+esc(x.text)+'</div></div>';
+         '<div class="txt">'+hl(esc(x.text),q)+'</div></div>';
     });
+    }
     h+='</div>';
     h+='<div class="card"><h2>三路打分对比（各取 top-3 文件名）</h2><table><tr><th>排名</th>'+
        '<th class="cmp-col">TF-IDF 余弦</th><th class="cmp-col">BM25</th><th>融合（TF-IDF+BM25）</th></tr>';
@@ -262,19 +315,32 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         length = int(self.headers.get("Content-Length", 0))
-        params = parse_qs(self.rfile.read(length).decode("utf-8"))
+        if length <= 0 or length > MAX_BODY:
+            self._json({"error": "请求体为空或过大"})
+            return
+        params = parse_qs(self.rfile.read(length).decode("utf-8", "ignore"))
         q = params.get("q", [""])[0].strip()
         mode = params.get("mode", ["hybrid"])[0]
+        if mode not in dict(MODES):
+            mode = "hybrid"          # 策略白名单，非法值回退默认，不让检索层抛异常
         if not q:
             self._json({"error": "问题为空"})
             return
+        if len(q) > MAX_Q:
+            self._json({"error": "问题过长，请控制在 %d 字以内" % MAX_Q})
+            return
         started = time.time()
-        idx = load_index(INDEX)
+        try:
+            idx = load_index(INDEX)
+        except (OSError, ValueError, KeyError) as e:
+            self._json({"error": "索引不可用（%s），请先运行 python build_index.py" % str(e)[:80]})
+            return
         hits, label, warning = retrieve(idx, q, mode)
 
         def finish(result, status, answer_head):
             elapsed = int((time.time() - started) * 1000)
             result["elapsed_ms"] = elapsed
+            result["status"] = status
             record_run({
                 "kind": "query", "source": "web", "question": q, "mode": label,
                 "elapsed_ms": elapsed,
