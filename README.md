@@ -7,6 +7,7 @@
 ## 一键启动
 
 双击 `启动.bat`，默认打开问答页；脚本检查 Python 与索引，索引缺失时自动补齐，不下载依赖。
+源码、语料与评测都在 `src/` 目录，下面的命令行示例默认在 `src/` 下执行；双击启动脚本会自动进入该目录。
 
 | 入口 | 操作 | 地址 |
 |---|---|---|
@@ -68,7 +69,7 @@
 | 答案对不对 | `eval/run_eval.py` | 26 条（20 可答 / 6 拒答），完全命中 90%，要点平均覆盖 92.5%，两套判据一致率 96.2%、加权 Kappa 0.79 |
 | 工具调用合不合规 | `eval/agent_eval.py` | 8 条任务跑三次，完成率均 5/8，工具选择 8/8；失败集中在数字引用，不在选工具 |
 
-两份报告的结论、踩过的坑与评测集的三次修正记录在 [eval/README.md](eval/README.md)，方法梳理在 [docs/评测方法.md](docs/评测方法.md)。
+两份报告的结论、踩过的坑与评测集的三次修正记录在 [eval/README.md](src/eval/README.md)，方法梳理在 [docs/评测方法.md](src/docs/评测方法.md)。
 
 ## 向量检索通道（实测未采用）
 
@@ -176,14 +177,14 @@ python web_ui.py          # 打开 http://127.0.0.1:8765/runs
 ```
 
 问答页每次提问、Agent 每次运行都会追加一条埋点到 `agent/data/run_log.jsonl`
-（字段见 [agent/README.md](agent/README.md)，该日志不进 git）。`/runs` 读取该文件，
+（字段见 [agent/README.md](src/agent/README.md)，该日志不进 git）。`/runs` 读取该文件，
 展示总运行数、问答/Agent 次数、各检索策略分布、平均耗时、空结果率、护栏拦截与工具调用总数，
 以及最近 50 条运行明细。埋点模块 `agent/run_log.py` 只用标准库，写入加锁，
 读时按时间倒序并跳过损坏行。
 
 ## Mini Agent（工具调用）
 
-在检索问答之上做了一个 Agent：模型拿到两个只读工具（检索文档 / 查 SQLite），自己决定调哪个、传什么参数、要不要再来一轮，不再是固定三步流水线。完整说明见 [agent/README.md](agent/README.md)。
+在检索问答之上做了一个 Agent：模型拿到两个只读工具（检索文档 / 查 SQLite），自己决定调哪个、传什么参数、要不要再来一轮，不再是固定三步流水线。完整说明见 [agent/README.md](src/agent/README.md)。
 
 ```bash
 python agent/agent.py --verbose "质检报告开头写的脚本定位思路是什么？另外用数据库查一下实际超过0.92的框有几张"
@@ -227,7 +228,7 @@ python paper_format.py 论文.docx -o report.json    # 在结构上跑七条格�
 python paper_format.py --selftest                  # 内置样本验证规则命中
 ```
 
-docx 是 zip 包，直接读 `word/document.xml` 与 `word/styles.xml`：提取段落、按 `outlineLvl` 或样式名判标题层级、按 `w:tr`/`w:tc` 取表格，输出带块位置的结构化 JSON。`paper_format.py` 在这份结构上查七条规则：标题层级连续、编号与层级一致、同级编号递增、参考文献连续、图表题注连续、引用有对应题注、摘要关键词参考文献齐备，每条给出命中位置。自测构造两份最小 docx，规范样本七条全过，问题样本命中六条。完整说明见 [docs/文档解析与格式规则.md](docs/文档解析与格式规则.md)。
+docx 是 zip 包，直接读 `word/document.xml` 与 `word/styles.xml`：提取段落、按 `outlineLvl` 或样式名判标题层级、按 `w:tr`/`w:tc` 取表格，输出带块位置的结构化 JSON。`paper_format.py` 在这份结构上查七条规则：标题层级连续、编号与层级一致、同级编号递增、参考文献连续、图表题注连续、引用有对应题注、摘要关键词参考文献齐备，每条给出命中位置。自测构造两份最小 docx，规范样本七条全过，问题样本命中六条。完整说明见 [docs/文档解析与格式规则.md](src/docs/文档解析与格式规则.md)。
 
 ## 文档质检
 
@@ -256,6 +257,8 @@ python doc_lint.py --selftest          # 用内置坏样例验证每条规则能
 实测：`--selftest` 六条规则全部命中内置坏样例，正常文档零误报；三个项目 27 份文档、语料 13 份文档均 0 处问题；`--links` 在语料上报 2 处断链，是扁平化拷贝把 `../sql/course_sys.sql` 和 `database.md` 的相对路径弄断所致，原仓库中两个文件都在。
 
 ## 目录
+
+根目录只保留 `启动.bat` 与本文；源码、语料、评测、文档统一放在 `src/`。以下内容均位于 `src/` 内：
 
 ```
 build_index.py    建索引
