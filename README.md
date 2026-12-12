@@ -125,6 +125,18 @@ python eval_rag.py --verbose     # 逐条看命中情况
 
 **免费档的已知问题**：`glm-4.7-flash` 高峰期返回 `code 1305 该模型当前访问量过大`，`glm-4-flash` 与 `glm-4-flash-250414` 均可正常调用（前者更稳）。`glm-4.7-flash` 带推理，`max_tokens` 给小了会返回**空字符串**而不是报错，容易误判成接口故障。`ask.py` 对 429 做了退避重试，并打印服务端返回的原始报错。
 
+## 一键重跑
+
+```bash
+python rerun_all.py           # 五步离线评测：建索引 → 评测集自检 → 26 条答案评测 → 20 条检索评测 → 文档质检
+python rerun_all.py --vec     # 检索评测并入向量两路
+python rerun_all.py --agent   # 加跑 Agent 轨迹评测（调模型，会重写 eval/agent_report.*）
+```
+
+每步独立子进程，单步失败不中断后续，末尾统一汇总。默认步骤不调模型、不改写报告，只由各脚本刷新自己的产物；`--agent` 因调用 glm-4-flash 单独列为开关。实测五步全过 1.6 秒内完成，跑完 `eval/report.md` 与入库版本逐字一致。
+
+建索引时排除 `corpus/README.md`（目录说明，不是语料），材料固定为 13 份文档、128 条切片；否则重跑会把说明文件切进去，指标漂移。
+
 ## 网页演示
 
 本地起一个问答页，不用装任何依赖：
@@ -235,8 +247,10 @@ eval_rag.py       20 条评测与三种打分对比
 questions.jsonl   评测集
 eval/             答案级评测（26 条 golden set + rubric）与智能体轨迹评测（8 条任务）
 corpus/           13 份原始文档
+rerun_all.py      一键重跑五步离线评测（--agent 加跑模型评测）
 docs/案例卡.md      一页版案例：问题、做法、指标、被推翻的假设、局限
 docs/评测方法.md    从单轮问答到工具调用的评测方法梳理
+docs/prompt模板与用法.md  三套在系统里使用的 prompt、设计点与验收判据
 ```
 
 ---
