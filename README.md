@@ -205,6 +205,18 @@ python kb_admin.py        # 然后打开 http://127.0.0.1:8766
 
 并发下修过一个问题：查询日志由每个请求线程直接 `open(..., 'w')` 重写，多个线程同时写会把文件截断，另一线程读到半个 JSON，解析异常从请求处理里抛出后连接被直接关闭，客户端只看到 `RemoteDisconnected`。压测在 8 并发时错误率 30%。改为整段加锁、写临时文件再原子替换、日志保留上限 2000 条，并把解析失败降级为空元数据，复测三档并发错误率均为 0。完整数据见 `BloodBullet_Game/测试文档/自动化/性能与上传测试报告.md`。
 
+## Word 文档解析与格式规则
+
+针对论文类文档的结构化处理，两个模块都只用标准库：
+
+```bash
+python doc_parser.py 论文.docx -o structure.json   # docx 拆成结构化 JSON
+python paper_format.py 论文.docx -o report.json    # 在结构上跑七条格式规则
+python paper_format.py --selftest                  # 内置样本验证规则命中
+```
+
+docx 是 zip 包，直接读 `word/document.xml` 与 `word/styles.xml`：提取段落、按 `outlineLvl` 或样式名判标题层级、按 `w:tr`/`w:tc` 取表格，输出带块位置的结构化 JSON。`paper_format.py` 在这份结构上查七条规则：标题层级连续、编号与层级一致、同级编号递增、参考文献连续、图表题注连续、引用有对应题注、摘要关键词参考文献齐备，每条给出命中位置。自测构造两份最小 docx，规范样本七条全过，问题样本命中六条。完整说明见 [docs/文档解析与格式规则.md](docs/文档解析与格式规则.md)。
+
 ## 文档质检
 
 `doc_lint.py` 批量检查入库前的 Markdown，避免断链、跳级标题、坏表格被上传成"看起来正常"的文档。
@@ -240,6 +252,8 @@ ask.py            问答入口（含 OpenAI 兼容调用）
 web_ui.py         本地问答网页（标准库 http.server）
 kb_admin.py       知识库管理页：上传、标签、权限、检索调试、使用统计
 doc_lint.py       Markdown 质检：8 条规则，可接 CI
+doc_parser.py     Word 文档解析：标准库读 docx 的 XML，输出结构化 JSON
+paper_format.py   论文格式规则：在解析结构上跑七条可回查的格式规则
 agent/            工具调用型 Mini Agent（文档检索 + SQLite 两个只读工具）
 agent/run_log.py  运行埋点：写入 JSONL、聚合策略分布与 Agent 指标
 vector_search.py  向量检索通道（embedding-3 + 余弦 KNN），评测未采用、网页可切换
@@ -251,6 +265,7 @@ rerun_all.py      一键重跑五步离线评测（--agent 加跑模型评测）
 docs/案例卡.md      一页版案例：问题、做法、指标、被推翻的假设、局限
 docs/评测方法.md    从单轮问答到工具调用的评测方法梳理
 docs/prompt模板与用法.md  三套在系统里使用的 prompt、设计点与验收判据
+docs/文档解析与格式规则.md  docx 结构解析与七条格式规则的口径、自测与边界
 ```
 
 ---
