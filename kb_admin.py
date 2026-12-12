@@ -35,36 +35,55 @@ PAGE = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>知识库管理</title>
 <style>
+:root{
+  --primary:#3b6fed;--primary-dark:#2f5bd4;--primary-soft:#eef3ff;
+  --bg:#f5f6f8;--surface:#fff;--text:#1f2329;--text-2:#555b66;--muted:#8a9099;
+  --line:#e6e9ef;--line-soft:#eef0f4;--radius:10px;--shadow:0 1px 3px rgba(20,30,60,.04),0 8px 24px rgba(20,30,60,.04);
+}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;background:#f5f6f8;color:#1f2329;line-height:1.6;font-size:14px}
+body{font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;font-size:14px;-webkit-font-smoothing:antialiased}
 .wrap{max-width:1000px;margin:0 auto;padding:24px 20px 60px}
-h1{font-size:19px;font-weight:600}
-.sub{color:#8a9099;font-size:12px;margin:4px 0 18px}
-.nav{display:flex;gap:6px;border-bottom:1px solid #e6e9ef;margin-bottom:18px}
-.nav a{padding:8px 14px;font-size:13px;color:#555b66;cursor:pointer;border-bottom:2px solid transparent}
-.nav a.on{color:#3b6fed;border-bottom-color:#3b6fed;font-weight:600}
-.card{background:#fff;border:1px solid #e6e9ef;border-radius:10px;padding:16px 18px;margin-bottom:14px}
+h1{font-size:19px;font-weight:600;letter-spacing:-.2px}
+.sub{color:var(--muted);font-size:12px;margin:4px 0 18px}
+.nav{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.nav a{padding:8px 14px;font-size:13px;color:var(--text-2);cursor:pointer;border-bottom:2px solid transparent;transition:color .15s,border-color .15s}
+.nav a:hover{color:var(--primary)}
+.nav a.on{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:14px;box-shadow:var(--shadow)}
 .card h2{font-size:13px;font-weight:600;margin-bottom:10px;color:#2b3038}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
-th,td{text-align:left;padding:7px 9px;border-bottom:1px solid #eef0f4;vertical-align:top}
-th{color:#8a9099;font-weight:500;background:#fafbfc}
-input,textarea,select{padding:8px 10px;border:1px solid #d8dce3;border-radius:7px;font-size:13px;font-family:inherit;outline:none}
-input:focus,textarea:focus{border-color:#3b6fed}
-button{padding:8px 16px;background:#3b6fed;color:#fff;border:0;border-radius:7px;font-size:13px;cursor:pointer}
-button.ghost{background:#eef3ff;color:#3b6fed}
+th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+th{color:var(--muted);font-weight:500;background:#fafbfc}
+tr:last-child td{border-bottom:0}
+input,textarea,select{padding:8px 10px;border:1px solid #d8dce3;border-radius:7px;font-size:13px;font-family:inherit;outline:none;background:var(--surface);transition:border-color .15s,box-shadow .15s}
+input:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(59,111,237,.12)}
+button{padding:8px 16px;background:var(--primary);color:#fff;border:0;border-radius:7px;font-size:13px;cursor:pointer;transition:background .15s}
+button:hover:not(:disabled){background:var(--primary-dark)}
+button.ghost{background:var(--primary-soft);color:var(--primary)}
+button.ghost:hover{background:#e2ebff}
 button:disabled{background:#a9bce8;cursor:wait}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.tag{display:inline-block;background:#eef3ff;color:#3b6fed;border-radius:4px;padding:0 6px;font-size:11.5px;margin:1px 4px 1px 0}
-.muted{color:#8a9099;font-size:12px}
-.hit{border-left:3px solid #3b6fed;padding:5px 0 5px 11px;margin:9px 0}
-.hit .src{color:#3b6fed;font-weight:600;font-size:12.5px}
-.hit .score{color:#8a9099;font-size:11.5px;margin-left:6px}
-.hit .txt{color:#555b66;font-size:12px;margin-top:3px;max-height:96px;overflow:auto;white-space:pre-wrap}
+.tag{display:inline-block;background:var(--primary-soft);color:var(--primary);border-radius:4px;padding:1px 6px;font-size:11.5px;margin:1px 4px 1px 0}
+.muted{color:var(--muted);font-size:12px}
+.hit{border-left:3px solid var(--primary);padding:5px 0 5px 11px;margin:9px 0}
+.hit .src{color:var(--primary);font-weight:600;font-size:12.5px}
+.hit .score{color:var(--muted);font-size:11.5px;margin-left:6px}
+.hit .txt{color:var(--text-2);font-size:12px;margin-top:3px;max-height:96px;overflow:auto;white-space:pre-wrap}
+.hit mark{background:#fff3c4;padding:0 2px;border-radius:2px}
 .kpi{display:flex;gap:14px;flex-wrap:wrap}
-.kpi div{flex:1;min-width:120px;background:#fafbfc;border:1px solid #eef0f4;border-radius:8px;padding:10px 12px}
-.kpi b{display:block;font-size:19px;color:#1f2329}
-.kpi span{color:#8a9099;font-size:11.5px}
+.kpi div{flex:1;min-width:120px;background:#fafbfc;border:1px solid var(--line-soft);border-radius:8px;padding:10px 12px}
+.kpi b{display:block;font-size:19px;color:var(--text)}
+.kpi span{color:var(--muted);font-size:11.5px}
 .warn{color:#c2410c;background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;padding:7px 10px;font-size:12px;margin-top:8px}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--primary-soft);border-top-color:var(--primary);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(max-width:640px){
+  .wrap{padding:20px 14px 48px}
+  .nav{overflow-x:auto;gap:2px}.nav a{padding:8px 10px;white-space:nowrap}
+  .row>input,.row>textarea,.row>select{flex:1 1 100%;min-width:0!important;width:100%}
+  .kpi div{min-width:calc(50% - 7px)}
+  table{font-size:11px}th,td{padding:6px 7px}
+}
 </style>
 </head>
 <body>
@@ -92,6 +111,12 @@ button:disabled{background:#a9bce8;cursor:wait}
 <script>
 var role='admin';
 function esc(s){var d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML}
+function hl(text,q){
+  var t=esc(text);
+  var words=(q.match(/[\u4e00-\u9fa5A-Za-z0-9]{2,}/g)||[]).filter(function(w,i,a){return a.indexOf(w)===i}).slice(0,8);
+  words.forEach(function(w){var e=esc(w);t=t.split(e).join('<mark>'+e+'</mark>')});
+  return t;
+}
 function api(path,body,cb){
   var x=new XMLHttpRequest();x.open(body?'POST':'GET',path,true);
   x.setRequestHeader('X-Role',role);
@@ -144,13 +169,13 @@ function renderSearch(){
 }
 function doSearch(){
   var q=document.getElementById('q').value.trim();if(!q)return;
-  document.getElementById('sout').innerHTML='<div class="muted" style="margin-top:10px">检索中…</div>';
+  document.getElementById('sout').innerHTML='<div class="muted" style="margin-top:10px"><span class="spin"></span>检索中…</div>';
   api('/api/search',{q:q},function(d){
     var h='<div class="muted" style="margin-top:10px">top-'+d.k+' · 耗时 '+d.ms+' ms · 查询词覆盖率 '+(d.cover*100).toFixed(0)+'%</div>';
     if(!d.hits.length){h+='<div class="warn">没有命中任何切片，这次查询会记入“零结果”统计。</div>'}
     d.hits.forEach(function(x,i){
       h+='<div class="hit"><span class="src">'+(i+1)+'. '+esc(x.source)+' &gt; '+esc(x.crumb)+'</span>'+
-         '<span class="score">score '+x.score.toFixed(3)+'</span><div class="txt">'+esc(x.text)+'</div></div>';
+         '<span class="score">score '+x.score.toFixed(3)+'</span><div class="txt">'+hl(x.text,q)+'</div></div>';
     });
     document.getElementById('sout').innerHTML=h;
   });
@@ -212,6 +237,9 @@ nav('docs');
 
 META_LOCK = threading.Lock()
 QUERY_KEEP = 2000          # 查询日志最多保留条数，防止文件无限增长
+MAX_Q = 500                # 检索问题长度上限
+MAX_BODY = 2 * 1024 * 1024 # 上传请求体上限 2MB（Markdown 文档足够）
+MAX_FILE = 500 * 1024      # 单篇文档体积上限 500KB
 
 
 def load_meta():
@@ -342,7 +370,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         length = int(self.headers.get("Content-Length", 0))
-        raw = self.rfile.read(length).decode("utf-8") if length else ""
+        if length > MAX_BODY:
+            self._json({"error": "请求体过大"}, 413)
+            return
+        raw = self.rfile.read(length).decode("utf-8", "ignore") if length else ""
         ctype = self.headers.get("Content-Type", "")
         if "application/json" in ctype:
             data = json.loads(raw or "{}")
@@ -364,6 +395,9 @@ class Handler(BaseHTTPRequestHandler):
             text = data.get("text") or ""
             if not name or not text.strip():
                 self._json({"error": "文件名与内容不能为空"}, 400)
+                return
+            if len(name) > 120 or len(text) > MAX_FILE:
+                self._json({"error": "文件名或内容过长"}, 413)
                 return
             if not name.lower().endswith((".md", ".txt")):
                 name += ".md"
@@ -392,6 +426,9 @@ class Handler(BaseHTTPRequestHandler):
             q = (data.get("q") or "").strip()
             if not q:
                 self._json({"error": "问题为空"}, 400)
+                return
+            if len(q) > MAX_Q:
+                self._json({"error": "问题过长"}, 413)
                 return
             idx = load_index(INDEX)
             t0 = time.perf_counter()
