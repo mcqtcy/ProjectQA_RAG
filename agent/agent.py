@@ -26,6 +26,11 @@ sys.path.insert(0, ROOT)
 
 from ask import load_cfg  # noqa: E402
 
+try:
+    from agent.run_log import record as record_run  # noqa: E402
+except ImportError:
+    from run_log import record as record_run  # noqa: E402
+
 MAX_TURNS = 6
 GUARD_MAX = 2
 
@@ -93,18 +98,36 @@ def fact_guard(answer, trace):
     return problems
 
 
-def run_agent(question, verbose=True):
+def run_agent(question, verbose=True, source="cli"):
+    """跑一次 agent，并把这次运行落一条埋点。评测脚本传 source="eval" 区分来源。"""
+    import time
+
+    started = time.time()
     messages = [
         {"role": "system", "content": SYSTEM},
         {"role": "user", "content": question},
     ]
     trace = []
+    guard_hits = 0
+    turns_done = 0
+
+    def finish(answer, status):
+        record_run({
+            "kind": "agent", "source": source, "question": question, "mode": "agent",
+            "elapsed_ms": int((time.time() - started) * 1000),
+            "hits": len(trace), "turns": turns_done, "guard": guard_hits,
+            "tools": [t["tool"] for t in trace],
+            "status": status, "answer_head": answer,
+        })
+        return answer, trace
+
     for turn in range(1, MAX_TURNS + 1):
+        turns_done = turn
         if verbose:
             print("--- 第 %d 轮：模型决策中 ---" % turn)
         msg = call_model(messages)
         if "error" in msg:
-            return "模型调用失败：%s" % msg["error"], trace
+            return finish("模型调用失败：%s" % msg["error"], "error")
 
         calls = msg.get("tool_calls") or []
         if not calls:
@@ -112,6 +135,7 @@ def run_agent(question, verbose=True):
             # 护栏：答案声称的事实没有对应工具调用，打回补查，不让幻觉直接交付
             problems = fact_guard(answer, trace)
             if problems and turn <= MAX_TURNS - 1:
+                guard_hits += 1
                 if verbose:
                     print("  [护栏拦截] %s" % " ".join(problems))
                 messages.append(msg)
@@ -119,7 +143,7 @@ def run_agent(question, verbose=True):
                 continue
             if verbose:
                 print("--- 模型认为信息够了，给出最终答案 ---")
-            return (answer or "（模型没有给出回答）"), trace
+            return finish(answer or "（模型没有给出回答）", "ok")
 
         # 把带 tool_calls 的 assistant 消息原样放回上下文，再回填每个工具结果
         messages.append(msg)
@@ -130,17 +154,17 @@ def run_agent(question, verbose=True):
                 args = json.loads(fn.get("arguments") or "{}")
             except Exception:
                 args = {}
-            result = run_tool(name, args)
-            trace.append({"turn": turn, "tool": name, "args": args, "result": result})
+            tool_result = run_tool(name, args)
+            trace.append({"turn": turn, "tool": name, "args": args, "result": tool_result})
             if verbose:
                 print("  调用工具：%s(%s)" % (name, json.dumps(args, ensure_ascii=False)))
-                print("  工具返回：%s" % result.replace("\n", " | ")[:400])
+                print("  工具返回：%s" % tool_result.replace("\n", " | ")[:400])
             messages.append({
                 "role": "tool",
                 "tool_call_id": call.get("id"),
-                "content": result,
+                "content": tool_result,
             })
-    return "达到最大轮数（%d），仍未给出最终答案。" % MAX_TURNS, trace
+    return finish("达到最大轮数（%d），仍未给出最终答案。" % MAX_TURNS, "error")
 
 
 def main():
@@ -158,6 +182,7 @@ def main():
     print("\n=== 工具调用轨迹：共 %d 次 ===" % len(trace))
     for t in trace:
         print("第%d轮 %s(%s)" % (t["turn"], t["tool"], json.dumps(t["args"], ensure_ascii=False)))
+    print("\n本次运行已记入 agent/data/run_log.jsonl")
 
 
 if __name__ == "__main__":

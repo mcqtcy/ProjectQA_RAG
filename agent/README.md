@@ -45,6 +45,28 @@ python agent/agent.py --verbose "质检报告开头写的脚本定位思路是�
 这比"写一句 prompt 让它别幻觉"可靠，因为校验的是**可验证的工具轨迹**，
 不是模型的主观陈述。这是 Agent 相对裸模型调用的核心价值。
 
+## 运行埋点与看板
+
+每次运行（命令行、网页、评测）追加一条 JSONL 到 `agent/data/run_log.jsonl`，该文件不进 git。
+字段：
+
+| 字段 | 含义 |
+|---|---|
+| `kind` | `query`（问答检索）或 `agent`（工具调用） |
+| `source` | `web` / `cli` / `eval` |
+| `question` | 原始问题，截断 200 字 |
+| `mode` | 问答为检索策略名；Agent 运行为 `agent` |
+| `elapsed_ms` | 含模型调用在内的全程耗时 |
+| `hits` / `turns` / `guard` | 命中切片数或工具调用次数 / 轮数 / 护栏拦截次数 |
+| `tools` | 本次调用的工具名列表，去重 |
+| `status` | `ok` / `empty` / `error` |
+| `answer_head` | 答案前 80 字，去掉换行 |
+
+`agent/run_log.py` 负责写入与聚合，只用标准库，写入加锁。网页看板在
+`http://127.0.0.1:8765/runs`（随 `web_ui.py` 一起启动），显示策略分布、平均耗时、
+空结果率、护栏与工具调用总数，以及最近 50 条明细。评测脚本传 `source="eval"`，
+与真实问答在统计上分开。
+
 ## 边界
 
 - 工具调用型 mini Agent，不是自研 Agent 框架，也没有规划器/长期记忆。

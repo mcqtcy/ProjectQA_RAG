@@ -63,7 +63,7 @@ python eval/run_eval.py --verbose    # 逐条打印命中情况
 
 `agent_eval.py` 评的是 `agent/agent.py` 那条工具调用链路：模型自己决定调哪个工具、调几轮。看的不只是终答对不对，还有过程合不合规。
 
-## 怎么跑
+## 轨迹评测怎么跑
 
 ```bash
 python eval/agent_eval.py                 # 全跑，约 40 秒
