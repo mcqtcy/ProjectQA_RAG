@@ -133,12 +133,29 @@ python eval_rag.py --verbose     # 逐条看命中情况
 python web_ui.py          # 然后打开 http://127.0.0.1:8765
 ```
 
-页面一次给出三样东西：生成的回答（或原文的原文片段）、融合检索的 top-3 依据、以及
+页面一次给出三样东西：生成的回答（或原文片段）、实际用于生成的 top-3 依据、以及
 同一问题在 TF-IDF / BM25 / 融合三路上的 top-3 文件名对比。第三块是刻意做的——
 "为什么最后用融合"用文字说不清，把三路结果并排放出来，差异一眼可见。
 
+顶部可切换五种检索策略：融合（TF-IDF+BM25）、TF-IDF、BM25、向量（余弦）、融合+向量。
+前四路共用同一套 top-k 返回结构，切换后回答里的"依据"跟着策略变。向量两路调
+`vector_search.py` 的 embedding 接口；未配置 key 或本地缺 `vectors.json` 时自动回退融合，
+并在回答下方写明原因，不中断请求。
+
 `web_ui.py` 只用标准库 `http.server`，检索直接调 `rag_core.search`、生成直接调
 `ask.call_llm`，和命令行共用同一套逻辑，没有第二份实现。
+
+## 运行看板
+
+```bash
+python web_ui.py          # 打开 http://127.0.0.1:8765/runs
+```
+
+问答页每次提问、Agent 每次运行都会追加一条埋点到 `agent/data/run_log.jsonl`
+（字段见 [agent/README.md](agent/README.md)，该日志不进 git）。`/runs` 读取该文件，
+展示总运行数、问答/Agent 次数、各检索策略分布、平均耗时、空结果率、护栏拦截与工具调用总数，
+以及最近 50 条运行明细。埋点模块 `agent/run_log.py` 只用标准库，写入加锁，
+读时按时间倒序并跳过损坏行。
 
 ## Mini Agent（工具调用）
 
@@ -212,7 +229,8 @@ web_ui.py         本地问答网页（标准库 http.server）
 kb_admin.py       知识库管理页：上传、标签、权限、检索调试、使用统计
 doc_lint.py       Markdown 质检：8 条规则，可接 CI
 agent/            工具调用型 Mini Agent（文档检索 + SQLite 两个只读工具）
-vector_search.py  向量检索通道（embedding-3 + 余弦 KNN），实测后未采用，见上文
+agent/run_log.py  运行埋点：写入 JSONL、聚合策略分布与 Agent 指标
+vector_search.py  向量检索通道（embedding-3 + 余弦 KNN），评测未采用、网页可切换
 eval_rag.py       20 条评测与三种打分对比
 questions.jsonl   评测集
 eval/             答案级评测（26 条 golden set + rubric）与智能体轨迹评测（8 条任务）

@@ -98,7 +98,7 @@ def main():
     for t in tasks:
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            answer, trace = run_agent(t["q"], verbose=True)
+            answer, trace = run_agent(t["q"], verbose=True, source="eval")
         log = buf.getvalue()
         guard = log.count("[护栏拦截]")
         r = evaluate(t, answer, trace, guard)
