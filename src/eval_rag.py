@@ -63,6 +63,7 @@ def main():
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--compare", action="store_true", help="两种打分方式一起跑")
     ap.add_argument("--vec", action="store_true", help="并入向量与 BM25+向量 两路（需先建 vectors.json）")
+    ap.add_argument("--rerank", action="store_true", help="并入结构重排一路（列举问句提升表格切片）")
     args = ap.parse_args()
 
     idx = load_index(INDEX)
@@ -75,6 +76,10 @@ def main():
 
     modes = ["tfidf", "bm25", "hybrid"] if args.compare else [args.mode]
     searchers = {}
+    if args.rerank:
+        from rerank import rerank
+        searchers["rerank"] = lambda i, q, k: rerank(i, q, k)
+        modes = modes + ["rerank"]
     if args.vec:
         from vector_search import load_vectors, search_fused, search_vec
         store = load_vectors()
@@ -112,6 +117,23 @@ def main():
                 base["mode"], r["mode"], args.k,
                 pct(base["ans3"], base["n"]), pct(r["ans3"], r["n"]),
                 100.0 * (r["ans3"] - base["ans3"]) / base["n"], base["mrr"], r["mrr"]))
+        by_mode = {r["mode"]: r for r in results}
+        if "hybrid" in by_mode and "rerank" in by_mode:
+            h, r = by_mode["hybrid"], by_mode["rerank"]
+            print("\n重排对照（相对 hybrid，只看重排层带来的变化）：")
+            print("  Ans@%d %s → %s，MRR %.3f → %.3f" % (
+                args.k, pct(h["ans3"], h["n"]), pct(r["ans3"], r["n"]),
+                h["mrr"], r["mrr"]))
+            rescued = [d for d in r["detail"] if d[2] is not None]
+            lost = [d for d in h["detail"] if d[2] is not None
+                    and any(x[0] == d[0] and x[2] is None for x in r["detail"])]
+            if lost:
+                print("  重排后反而漏掉 %d 条：" % len(lost))
+                for q, dr, ar, top1 in lost:
+                    print("    %s" % q)
+            print("  其余指标（Doc@1/Doc@3/Ans@1）均不下降：%s" % (
+                "是" if (r["doc1"] >= h["doc1"] and r["doc3"] >= h["doc3"]
+                         and r["ans1"] >= h["ans1"]) else "否"))
         best = max(results, key=lambda r: (r["ans3"], r["mrr"]))
         miss = [d for d in best["detail"] if d[2] is None]
         if miss:

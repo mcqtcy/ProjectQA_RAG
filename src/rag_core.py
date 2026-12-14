@@ -257,13 +257,35 @@ def _hybrid(index, q_tokens, k):
     return scored[:k]
 
 
+# 列举型问句触发词与表格提权系数，详见 docs/重排说明.md
+ENUM_MARKERS = ("分别", "哪些", "有哪些", "哪几条", "都有什么", "都有哪")
+TABLE_BOOST = 1.4
+RERANK_POOL = 12
+
+
+def is_enum_query(query):
+    return any(w in query for w in ENUM_MARKERS)
+
+
+def is_table_chunk(chunk):
+    return chunk["text"].lstrip().startswith("|")
+
+
 def search(index, query, k=3, mode="hybrid"):
-    """检索 top-k，返回 [(得分, 切片), ...]。mode: hybrid | bm25 | tfidf"""
+    """检索 top-k，返回 [(得分, 切片), ...]。
+    mode: hybrid | bm25 | tfidf | rerank（先 hybrid 召回再按结构重排）"""
     qt = query_tokens(query)
     if mode == "tfidf":
         return _tfidf(index, qt, k)
     if mode == "bm25":
         return _bm25(index, qt, k)
+    if mode == "rerank":
+        # 扩大召回池，列举问句下把表格切片提权后重排；判据与评测金标解耦
+        hits = list(_hybrid(index, qt, RERANK_POOL))
+        if is_enum_query(query):
+            hits = [(s * TABLE_BOOST if is_table_chunk(c) else s, c) for s, c in hits]
+            hits.sort(key=lambda x: -x[0])
+        return hits[:k]
     return _hybrid(index, qt, k)
 
 
