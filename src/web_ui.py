@@ -31,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 MODES = (
     ("hybrid", "融合（TF-IDF+BM25）"),
+    ("rerank", "融合+结构重排"),
     ("tfidf", "TF-IDF 余弦"),
     ("bm25", "BM25"),
     ("vec", "向量（余弦）"),
@@ -117,11 +118,12 @@ code{font-size:12px;color:var(--text-2);word-break:break-all}
   <div class="nav"><a class="on" id="nav-ask" onclick="show('ask')">检索问答</a><a id="nav-runs" onclick="show('runs')">运行看板</a></div>
   <div id="page-ask">
   <h1>项目文档问答</h1>
-  <div class="sub">13 份文档 · 128 条切片 · 可切换五种检索策略 · 答案始终可回溯到原文</div>
+  <div class="sub">13 份文档 · 128 条切片 · 可切换六种检索策略 · 答案始终可回溯到原文</div>
   <div class="bar">
     <input type="text" id="q" placeholder="试试：为什么把阈值从0.80调到0.92" autocomplete="off">
     <select id="mode">
       <option value="hybrid">融合（TF-IDF+BM25）</option>
+      <option value="rerank">融合+结构重排</option>
       <option value="tfidf">TF-IDF 余弦</option>
       <option value="bm25">BM25</option>
       <option value="vec">向量（余弦）</option>
