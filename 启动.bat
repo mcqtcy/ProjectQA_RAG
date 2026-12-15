@@ -10,13 +10,15 @@ if "%~1"=="" goto :qa
 if "%~1"=="1" goto :qa
 if "%~1"=="2" goto :admin
 if "%~1"=="3" goto :eval
+if "%~1"=="cite" goto :cite
 if "%~1"=="ask" goto :ask
 if "%~1"=="check" goto :check
 
-echo Usage: start.bat [1^|2^|3^|ask^|check]
+echo Usage: start.bat [1^|2^|3^|ask^|cite^|check]
 echo   1   QA page (default)
 echo   2   knowledge base admin
 echo   3   offline evaluation
+echo   cite audit answer citations (offline)
 echo   ask CLI question, e.g. start.bat ask why-threshold-0-92
 pause
 exit /b 1
@@ -46,6 +48,10 @@ goto :end
 
 :eval
 "%PY%" rerun_all.py
+goto :end
+
+:cite
+"%PY%" citation_check.py
 goto :end
 
 :ask

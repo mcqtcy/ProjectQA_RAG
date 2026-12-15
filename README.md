@@ -16,6 +16,7 @@
 | 知识库管理页 | `启动.bat 2` | http://127.0.0.1:8766 |
 | 离线评测 | `启动.bat 3` | 终端输出，五步 |
 | 命令行提问 | `启动.bat ask 阈值为什么调到0.92` | 终端输出 |
+| 答案出处核验 | `启动.bat cite` | 终端输出 + `eval/出处核验报告.md` |
 
 ---
 
@@ -61,6 +62,26 @@
 | **融合（采用）** | **90.0%** | **100%** | **75.0%** | **95.0%** | **0.842** |
 
 复现：`python eval_rag.py --compare`
+
+### 答案出处核验
+
+26 条答案级评测里，「依据落在预期文件」是 19/20（95%）。但出处文件对，不等于答案里每个数字都有出处：Q09 的答案混进了 `390ms → 2.9ms`，依据只标了 `banana_api.md`（该文件只有 334ms），真实出处在测试用例与缺陷记录。`src_ok` 这一项查不出这种错位。
+
+`citation_check.py` 补这一层：逐条抽答案里的数字，回查它标注的依据切片原文里是否字面出现，同时检查出处文件是否存在、拒答类答案是否夹带数字。
+
+| 项 | 值 |
+|---|---|
+| 答案总数 | 26 |
+| 含数字的答案 | 15 |
+| 数字全部可溯源 | 14 |
+| 存在无出处数字 | 1（Q09：390、2.9） |
+
+```bash
+python citation_check.py                  # 核验并写 eval/出处核验报告.md
+python citation_check.py --selftest       # 四类问题用内置样例验证触发
+```
+
+只查字面出现，不判断语义；同一数字在不同语境出现算通过。无出处数字是优先复查的线索，不等于答案错误。核验已并入 `rerun_all.py`，一键重跑从五步变六步。
 
 检索评完再往上量两层，都在 `eval/` 下：
 
@@ -157,7 +178,7 @@ python eval_rag.py --verbose     # 逐条看命中情况
 ## 一键重跑
 
 ```bash
-python rerun_all.py           # 五步离线评测：建索引 → 评测集自检 → 26 条答案评测 → 20 条检索评测 → 文档质检
+python rerun_all.py           # 六步离线评测：建索引 → 评测集自检 → 26 条答案评测 → 答案出处核验 → 20 条检索评测 → 文档质检
 python rerun_all.py --vec     # 检索评测并入向量两路
 python rerun_all.py --agent   # 加跑 Agent 轨迹评测（调模型，会重写 eval/agent_report.*）
 ```
@@ -289,6 +310,7 @@ agent/            工具调用型 Mini Agent（文档检索 + SQLite 两个只�
 agent/run_log.py  运行埋点：写入 JSONL、聚合策略分布与 Agent 指标
 vector_search.py  向量检索通道（embedding-3 + 余弦 KNN），评测未采用、网页可切换
 eval_rag.py       20 条评测与三种打分对比
+citation_check.py 答案出处核验：数字回查依据切片，可接 rerun_all
 questions.jsonl   评测集
 eval/             答案级评测（26 条 golden set + rubric）与智能体轨迹评测（8 条任务）
 corpus/           13 份原始文档
