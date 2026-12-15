@@ -32,6 +32,7 @@ if not exist index.json (
 echo QA page:       http://127.0.0.1:8765
 echo Run dashboard: http://127.0.0.1:8765/runs
 echo Stop: Ctrl+C
+start "" cmd /c "timeout /t 2 /nobreak >nul && start http://127.0.0.1:8765"
 "%PY%" web_ui.py
 goto :end
 
@@ -43,6 +44,7 @@ if not exist index.json (
 )
 echo KB admin: http://127.0.0.1:8766
 echo Stop: Ctrl+C
+start "" cmd /c "timeout /t 2 /nobreak >nul && start http://127.0.0.1:8766"
 "%PY%" kb_admin.py
 goto :end
 
