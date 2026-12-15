@@ -27,6 +27,7 @@ STEPS = [
     ("索引", [PY, "build_index.py"], False),
     ("评测集自检", [PY, "eval/run_eval.py", "--check"], False),
     ("答案级评测", [PY, "eval/run_eval.py"], False),
+    ("答案出处核验", [PY, "citation_check.py"], False),
     ("检索评测（含重排）", [PY, "eval_rag.py", "--compare", "--rerank"], False),
     ("文档质检", [PY, "doc_lint.py", "-r", "corpus"], False),
 ]
@@ -67,7 +68,11 @@ def main():
 
     steps = list(STEPS)
     if args.vec:
-        steps[3] = ("检索评测（含重排与向量）", [PY, "eval_rag.py", "--compare", "--rerank", "--vec"], False)
+        steps = [
+            ("检索评测（含重排与向量）", [PY, "eval_rag.py", "--compare", "--rerank", "--vec"], False)
+            if name == "检索评测（含重排）" else step
+            for name, cmd, capture in steps
+        ]
     if args.agent:
         steps.append(("Agent 轨迹评测", [PY, "eval/agent_eval.py"], True))
 
