@@ -1,5 +1,7 @@
 # ProjectQA_RAG
 
+![CI](https://github.com/mcqtcy/ProjectQA_RAG/actions/workflows/ci.yml/badge.svg)
+
 把三个项目的 13 份 Markdown 文档（128 条切片）做成可检索的知识库。问「为什么把阈值从 0.80 调到 0.92」，返回原文段落并标注出处（文件 > 小节），而不是让模型凭印象回答。
 
 **检索层全部手写，零第三方依赖，纯 Python 标准库。**
