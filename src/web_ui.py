@@ -23,6 +23,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 from rag_core import load_index, search
 from ask import INDEX, TOP_K, call_llm, build_context
 from agent.run_log import record as record_run, read as read_runs, summary as summarize_runs
+from metrics import METRICS
 
 PORT = 8765
 MAX_Q = 500                        # 问题长度上限，防止超长输入拖慢检索
@@ -302,7 +303,32 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("[web] %s\n" % (fmt % args))
 
+    # ---- 指标埋点：外层统一计时与计数，不改动原有处理逻辑 ----
+    def send_response(self, code, message=None):
+        self._last_status = int(code)
+        super().send_response(code, message)
+
     def do_GET(self):
+        path = urlparse(self.path).path
+        started = time.time()
+        self._last_status = 200
+        try:
+            self._do_GET()
+        finally:
+            METRICS.record(path, getattr(self, "_last_status", 200),
+                          (time.time() - started) * 1000)
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        started = time.time()
+        self._last_status = 200
+        try:
+            self._do_POST()
+        finally:
+            METRICS.record(path, getattr(self, "_last_status", 200),
+                          (time.time() - started) * 1000)
+
+    def _do_GET(self):
         path = urlparse(self.path).path
         if path in ("/", "/index.html"):
             body, ctype = PAGE.encode("utf-8"), "text/html; charset=utf-8"
@@ -312,6 +338,23 @@ class Handler(BaseHTTPRequestHandler):
             rows = read_runs(limit=50)
             body = json.dumps({"summary": summarize_runs(rows), "rows": rows},
                               ensure_ascii=False).encode("utf-8")
+            ctype = "application/json; charset=utf-8"
+        elif path == "/health":
+            # 探活：索引在不在 + 进程活了多久，给 ops/health_check.sh 用
+            snap = METRICS.snapshot()
+            body = json.dumps({
+                "status": "ok" if os.path.exists(INDEX) else "degraded",
+                "index": os.path.exists(INDEX),
+                "uptime_s": snap["uptime_s"],
+                "total_requests": snap["total_requests"],
+            }, ensure_ascii=False).encode("utf-8")
+            ctype = "application/json; charset=utf-8"
+        elif path == "/metrics":
+            # Prometheus 文本格式：不引入 prometheus_client，标准库直接拼
+            body = METRICS.prometheus().encode("utf-8")
+            ctype = "text/plain; version=0.0.4; charset=utf-8"
+        elif path == "/metrics.json":
+            body = json.dumps(METRICS.snapshot(), ensure_ascii=False).encode("utf-8")
             ctype = "application/json; charset=utf-8"
         else:
             body, ctype = b"not found", "text/plain; charset=utf-8"
@@ -327,7 +370,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_POST(self):
+    def _do_POST(self):
         if urlparse(self.path).path != "/ask":
             self.send_response(404)
             self.end_headers()
