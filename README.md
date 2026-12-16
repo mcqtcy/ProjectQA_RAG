@@ -326,3 +326,36 @@ docs/文档解析与格式规则.md  docx 结构解析与七条格式规则的�
 姜鸿鑫 · 黑龙江八一农垦大学 计算机科学与技术（2028 届）
 19845290798 · asdmdlbjn21@163.com
 
+
+## 运维与监控（2026-12-16 补充）
+
+纯标准库实现的探活与指标，不引入任何采集组件：
+
+| 端点 | 用途 |
+|---|---|
+| `/health` | 探活：索引是否就绪 + 进程存活秒数 |
+| `/metrics` | Prometheus 文本格式：请求数、错误数、P50/P90/P95/P99 延迟、按路径与状态码分布 |
+| `/metrics.json` | 同上，JSON 版，给脚本读 |
+
+`ops/` 目录：`start.sh`（后台启动并等 `/health` 通过）、`stop.sh`（TERM→KILL 释放端口）、`health_check.sh`（探活 + 错误率/P95，超阈值退出码 2）、`log_rotate.sh`（日志按 5MB 切分保留 5 份）、`rag-qa.service`（systemd 单元示例，`ProtectSystem=strict` 最小权限 + `Restart=on-failure` 5 秒自愈）。
+
+```bash
+bash ops/start.sh          # 后台启动
+bash ops/health_check.sh   # 探活 + 指标
+bash ops/log_rotate.sh     # 日志轮转
+bash ops/stop.sh           # 停止
+```
+
+### CI = 上线前的回归门禁
+
+`.github/workflows/ci.yml` 每次 push 跑：
+
+1. `python rerun_all.py` —— 六步离线复跑（建索引→评测集自检→答案评测→出处核验→检索评测→文档质检）
+2. `python -m unittest test_agent_guard.py` —— Agent 护栏与异常兜底单测
+
+即"本地跑通了，CI 才可能绿"；CI 红了说明有人改了检索、评测或文档口径。
+
+### 边界
+
+- 指标只统计本进程，重启清零、不落库；没有分布式链路追踪，服务是单机单进程。
+- 日志轮转是脚本实现的简易版，不是 logrotate 的完整语义；没有做告警推送。

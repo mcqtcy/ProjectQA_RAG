@@ -1,0 +1,32 @@
+# systemd 单元示例：把问答服务交给 systemd 托管。
+# 安装：
+#   sudo cp ops/rag-qa.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now rag-qa
+#   systemctl status rag-qa / journalctl -u rag-qa -f
+#
+# 说明：这是示例配置，路径与 User 需要按实际部署机器改。
+# 本仓库的服务只用 Python 标准库，不需要安装任何第三方依赖。
+
+[Unit]
+Description=ProjectQA RAG 问答服务（纯标准库 http.server）
+After=network.target
+
+[Service]
+Type=simple
+User=rag
+WorkingDirectory=/opt/ProjectQA_RAG/src
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 web_ui.py
+Restart=on-failure
+RestartSec=5
+
+# 基础加固：只让进程写自己的日志目录，其余目录只读
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/ProjectQA_RAG/ops/logs /opt/ProjectQA_RAG/src/agent/data
+
+[Install]
+WantedBy=multi-user.target
