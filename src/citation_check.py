@@ -66,6 +66,9 @@ def verify(report, sources):
 
 
 def build_md(rows, src):
+    disp = os.path.relpath(src, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace("\\", "/")
+    if disp.startswith(".."):
+        disp = os.path.basename(src)
     total = len(rows)
     with_num = [r for r in rows if r["n_nums"]]
     clean = [r for r in with_num if not r["miss"]]
@@ -74,7 +77,7 @@ def build_md(rows, src):
     file_bad = [r for r in rows if r["missing_files"]]
 
     L = ["# 答案出处核验报告", "",
-         "- 数据：`%s`" % src,
+         "- 数据：`%s`" % disp,
          "- 工具：`src/citation_check.py`（纯标准库）",
          "- 口径：答案里出现的每个数字，都要能在它标注的依据切片原文里字面找到", "",
          "## 一、总体", "",
