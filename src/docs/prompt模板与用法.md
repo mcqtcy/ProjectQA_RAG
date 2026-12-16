@@ -78,7 +78,7 @@
 ## 五、改 prompt 的流程
 
 1. 改 `ask.py` 或 `agent/agent.py` 里的 `SYSTEM`。
-2. 跑 `python rerun_all.py`，五步离线评测全过再算改完。
+2. 跑 `python rerun_all.py`，六步离线评测全过再算改完。
 3. 对照 `eval/report.md` 与 26 条逐条明细，看是完全命中变了还是覆盖率变了。
 4. Agent 的 prompt 改动加跑 `python rerun_all.py --agent`，看 8 条任务的完成率与护栏次数。单条差异 1/8 即 12.5 个百分点，不做显著性结论。
 
