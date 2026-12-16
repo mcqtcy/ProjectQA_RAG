@@ -83,11 +83,39 @@ def call_model(messages):
     return {"error": "多次重试后仍失败"}
 
 
-def fact_guard(answer, trace):
-    """确定性护栏：答案声称了某类事实，但工具轨迹里没有对应调用，就打回补查。
+def _extract_numbers(text):
+    """抽取答案中的数字（含小数与千分位），用于结果级核验。"""
+    nums = []
+    for tok in "".join(ch if ch.isdigit() or ch in ".," else " " for ch in text).split():
+        tok = tok.strip(".,")
+        try:
+            nums.append(float(tok.replace(",", "")))
+        except ValueError:
+            continue
+    return nums
 
-    这是针对 glm-4-flash 实测暴露的幻觉（没查库却说“数据库显示0张”）加的。
-    不依赖模型自觉，用可验证的轨迹做硬校验——这正是 Agent 比裸模型调用可靠的地方。
+
+def _number_in_results(num, trace):
+    """核对某数字是否出现在任一工具返回文本中（容忍整数/小数与千分位写法差异）。"""
+    variants = {str(int(num)) if num == int(num) else ("%g" % num)}
+    variants.add("{:,.0f}".format(num) if num == int(num) else "{:,.2f}".format(num))
+    for t in trace:
+        result = t.get("result") or ""
+        result_flat = result.replace(",", "").replace(" ", "")
+        for v in variants:
+            if v in result or v.replace(",", "") in result_flat:
+                return True
+    return False
+
+
+def fact_guard(answer, trace):
+    """确定性护栏（v2）：调用级 + 结果级双重校验。
+
+    v1（调用级）：答案声称了某类事实，但工具轨迹里没有对应调用，就打回补查。
+    v2（结果级）：答案里出现的数字必须能在某个工具返回文本中找到，
+                 拦住"查了工具但引用了轨迹里不存在的数字"这类幻觉——
+                 这是 v1 拦不住的缺口（实测 8 条轨迹失败集中在数字引用）。
+    两级都只用可验证的轨迹做硬校验，不依赖模型自觉。
     """
     used = {t["tool"] for t in trace}
     problems = []
@@ -95,6 +123,15 @@ def fact_guard(answer, trace):
         problems.append("你声称了数据库里的数字，但工具轨迹里没有 query_banana_db 调用。请先调用它拿到真实数字，再回答。")
     if any(w in answer for w in ("文档", "报告", "脚本", "质检", "规则")) and "search_docs" not in used:
         problems.append("你引用了文档内容，但工具轨迹里没有 search_docs 调用。请先检索文档，再回答。")
+    if not problems and trace:
+        bad = [n for n in _extract_numbers(answer)
+               if not _number_in_results(n, trace)]
+        # 全部数字都可溯源才放行；有任何一个查无出处都打回，并列出具体数字
+        if bad:
+            shown = "、".join(("%g" % n) for n in bad[:5])
+            problems.append(
+                "结果级核验未通过：答案中的数字（%s）在本次工具返回里都找不到出处。"
+                "请重新核对工具返回内容，只引用轨迹里真实出现过的数字，不要推算或改写。" % shown)
     return problems
 
 

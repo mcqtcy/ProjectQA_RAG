@@ -27,10 +27,43 @@ class TestAgentGuard(unittest.TestCase):
 
     def test_fact_guard_passes_when_tools_called(self):
         trace = [
-            {"turn": 1, "tool": "search_docs", "args": {"query": "质检"}, "result": "..."},
+            {"turn": 1, "tool": "search_docs", "args": {"query": "质检"}, "result": "...质检规则共6条..."},
             {"turn": 1, "tool": "query_banana_db", "args": {"sql": "SELECT 1"}, "result": "..."},
         ]
         problems = agent.fact_guard("根据文档和数据库查询，共有6条规则。", trace=trace)
+        self.assertEqual(problems, [])
+
+    # ===== v2 结果级核验（数字必须能在工具返回文本中找到）=====
+
+    def test_fact_guard_v2_blocks_number_not_in_tool_results(self):
+        """查了工具但答案引用了轨迹里不存在的数字——v1 拦不住，v2 拦住。"""
+        trace = [
+            {"turn": 1, "tool": "query_banana_db", "args": {"sql": "SELECT COUNT(*)"}, "result": "查询结果：8"},
+        ]
+        problems = agent.fact_guard("经数据库查询，共有13张超大框。", trace=trace)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("结果级核验未通过", problems[0])
+        self.assertIn("13", problems[0])
+
+    def test_fact_guard_v2_passes_number_present_in_results(self):
+        trace = [
+            {"turn": 1, "tool": "query_banana_db", "args": {"sql": "SELECT COUNT(*)"}, "result": "COUNT(*)=128"},
+        ]
+        problems = agent.fact_guard("数据库查询显示共128条切片。", trace=trace)
+        self.assertEqual(problems, [])
+
+    def test_fact_guard_v2_tolerates_number_formatting(self):
+        """千分位与整数/小数写法差异不误杀。"""
+        trace = [
+            {"turn": 1, "tool": "query_banana_db", "args": {}, "result": "total: 9,876 张"},
+        ]
+        problems = agent.fact_guard("数据库查询显示总数为9876张。", trace=trace)
+        self.assertEqual(problems, [])
+
+    def test_fact_guard_v2_ignores_non_fact_numbers(self):
+        """答案不含数字时结果级核验直接放行。"""
+        trace = [{"turn": 1, "tool": "search_docs", "args": {}, "result": "阈值校准说明..."}]
+        problems = agent.fact_guard("根据文档说明，阈值校准流程可信。", trace=trace)
         self.assertEqual(problems, [])
 
     @patch("agent.record_run")
