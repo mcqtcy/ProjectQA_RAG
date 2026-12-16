@@ -62,7 +62,7 @@ bash ops/stop.sh             # TERM → 等待 → 必要时 KILL，端口释放
 `ProtectSystem=strict` + `ReadWritePaths` 做最小权限：除了日志目录和埋点目录，其余只读。
 `Restart=on-failure` + `RestartSec=5` 保证崩溃后 5 秒自愈。
 
-## 边界（说清楚，不夸大）
+## 边界与限制
 
 - 监控只覆盖本进程，没有分布式链路追踪；服务是单机单进程，不是高可用架构。
 - 日志轮转是脚本实现的简易版，不是 logrotate 的完整语义（不处理 inotify 信号）。
