@@ -141,7 +141,7 @@ code{font-size:12px;color:var(--text-2);word-break:break-all}
   </div>
   <div id="page-agent" style="display:none">
   <h1>Mini Agent · 跨源多步任务规划案例</h1>
-  <div class="sub">标准 Function Calling 多轮工具调用 · fact_guard 确定性防幻觉护栏 · 7 条异常兜底单测全通过</div>
+  <div class="sub">标准 Function Calling 多轮工具调用 · fact_guard 确定性防幻觉护栏 · 11 条异常兜底与护栏单测全通过（v2 结果级核验）</div>
   <div class="card">
     <h2>典型复合问题 <span class="tag">跨源：数据库 + 文档</span></h2>
     <div class="answer">香蕉数据集里按 0.92 阈值有多少张超大框？为什么要把默认 0.80 阈值调到 0.92 而不是 0.90？</div>
@@ -150,7 +150,7 @@ code{font-size:12px;color:var(--text-2);word-break:break-all}
     <h2>多轮工具调用轨迹 <span class="tag ok">fact_guard 校验通过</span></h2>
     <div class="hit"><span class="src">第 1 轮 · query_banana_db</span><span class="score">SELECT COUNT(DISTINCT image_name) FROM boxes WHERE (w * h) &gt; 0.92</span><div class="txt">返回：8 张（先拿数据库真实数字，杜绝模型凭空编造）</div></div>
     <div class="hit"><span class="src">第 2 轮 · search_docs</span><span class="score">query: "阈值校准 0.92 0.90 0.80"</span><div class="txt">命中 banana_数据分析报告.md / banana_质检报告.md：默认 0.80 报 24 张（23.1%），面积中位数 0.727、P90 0.847；0.90 与 0.92 均为 8 张（7.7%），取 0.92 留出余量。</div></div>
-    <div class="hit"><span class="src">第 3 轮 · 汇总交付</span><span class="score">护栏核验：query_banana_db + search_docs 均在轨迹中</span><div class="txt">输出最终答案并标注工具来源；若跳过工具直接声称数据库数字，fact_guard 在当轮拦截并打回补查（见 src/agent/test_agent_guard.py 7 条单测）。</div></div>
+    <div class="hit"><span class="src">第 3 轮 · 汇总交付</span><span class="score">护栏核验：query_banana_db + search_docs 均在轨迹中</span><div class="txt">输出最终答案并标注工具来源；若跳过工具直接声称数据库数字，fact_guard 在当轮拦截并打回补查（见 src/agent/test_agent_guard.py 11 条单测）。</div></div>
   </div>
   </div>
   <div id="page-runs" style="display:none">
