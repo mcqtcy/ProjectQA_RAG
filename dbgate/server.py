@@ -168,6 +168,18 @@ class Handler(BaseHTTPRequestHandler):
                     body = self._body()
                     r = gw.create_task(ident, body.get("agent"), body.get("payload"), body.get("task_id"))
                     return self._send(201, r)
+                if method == "GET" and parts == ["v1", "tasks"]:
+                    return self._send(200, gw.list_tasks(
+                        ident, status=qs.get("status", [None])[0],
+                        agent=qs.get("agent", [None])[0],
+                        limit=int(qs.get("limit", ["100"])[0])))
+                if method == "POST" and parts == ["v1", "tasks", "claim"]:
+                    body = self._body()
+                    return self._send(200, gw.claim_task(
+                        ident, body.get("worker"), body.get("agent"),
+                        body.get("lease", 30.0), body.get("limit", 1)))
+                if method == "POST" and parts == ["v1", "tasks", "expire"]:
+                    return self._send(200, gw.expire_leases(ident))
                 if len(parts) == 3 and parts[:2] == ["v1", "tasks"] and method == "GET":
                     return self._send(200, gw.get_task(ident, parts[2]))
                 if len(parts) == 4 and parts[:2] == ["v1", "tasks"] and method == "POST":
@@ -178,6 +190,15 @@ class Handler(BaseHTTPRequestHandler):
                         if "result" not in body:
                             raise ValidationError("缺少 result")
                         return self._send(200, gw.finish_task(ident, parts[2], body["result"], body.get("memory")))
+                    if parts[3] == "checkpoint":
+                        return self._send(200, gw.save_checkpoint(
+                            ident, parts[2], body.get("checkpoint"), body.get("worker")))
+                    if parts[3] == "renew":
+                        return self._send(200, gw.renew_lease(
+                            ident, parts[2], body.get("worker"), body.get("lease", 30.0)))
+                    if parts[3] == "fail":
+                        return self._send(200, gw.fail_task(
+                            ident, parts[2], body.get("error", ""), body.get("worker")))
                 if len(parts) == 3 and parts[:2] == ["v1", "memory"]:
                     agent = (qs.get("agent") or [""])[0]
                     if not agent:

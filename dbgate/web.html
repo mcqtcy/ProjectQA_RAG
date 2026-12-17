@@ -64,6 +64,7 @@ small{color:var(--muted)}
     <button data-p="p-tenant">租户与令牌</button>
     <button data-p="p-query">数据查询</button>
     <button data-p="p-agent">任务与记忆</button>
+    <button data-p="p-queue">任务队列与断点续跑</button>
     <button data-p="p-branch">数据库分支</button>
     <button data-p="p-ops">慢操作与审计</button>
   </nav>
@@ -141,6 +142,31 @@ small{color:var(--muted)}
       <button class="ghost" id="btnMemGet">读取</button>
     </div>
     <pre id="agentOut">（结果）</pre>
+  </section>
+
+  <section class="panel" id="p-queue">
+    <h2>任务队列与断点续跑</h2>
+    <p><small>领取时原子更新 attempts 与租约；失败回队保留 checkpoint；到上限转 failed；过期租约可回收。</small></p>
+    <div class="row">
+      <label>worker <input id="qWorker" value="bot_1"></label>
+      <label>agent <input id="qAgent" placeholder="留空=全部"></label>
+      <label>租约秒 <input id="qLease" value="30" type="number" min="1" max="3600"></label>
+      <label>一次领几条 <input id="qTake" value="1" type="number" min="1" max="50"></label>
+      <button id="btnClaim">领取任务</button>
+      <button class="ghost" id="btnQueueList">刷新队列</button>
+      <button class="ghost" id="btnExpire">回收过期租约</button>
+    </div>
+    <div id="queueOut"></div>
+    <div class="row">
+      <label class="grow">checkpoint（JSON 对象） <textarea id="qCheckpoint">{"step":2,"done":["retrieve"]}</textarea></label>
+    </div>
+    <div class="row">
+      <label>task_id <input id="qTaskId" placeholder="task_..."></label>
+      <button id="btnCheckpoint">写进度</button>
+      <button class="ghost" id="btnRenew">续租</button>
+      <button class="danger" id="btnFail">失败回队</button>
+    </div>
+    <pre id="queueOpOut">（操作结果）</pre>
   </section>
 
   <section class="panel" id="p-branch">
@@ -240,6 +266,34 @@ $('btnMemPut').onclick=async function(){try{
 $('btnMemGet').onclick=async function(){try{
   var q='?agent='+encodeURIComponent($('aAgent').value.trim());
   out('agentOut',await api('/v1/memory/'+encodeURIComponent($('mKey').value.trim())+q));show('记忆已读取','ok');
+}catch(e){show(e.message,'err')}};
+function qTask(){return $('qTaskId').value.trim()}
+$('btnQueueList').onclick=async function(){try{
+  var q='?limit=200', a=$('qAgent').value.trim(); if(a) q+='&agent='+encodeURIComponent(a);
+  var d=await api('/v1/tasks'+q); renderTable($('queueOut'),d.tasks);
+  show('队列已加载，共 '+d.count+' 条','ok');
+}catch(e){show(e.message,'err')}};
+$('btnClaim').onclick=async function(){try{
+  var body={worker:$('qWorker').value.trim(),lease:Number($('qLease').value),limit:Number($('qTake').value)};
+  var a=$('qAgent').value.trim(); if(a) body.agent=a;
+  var d=await api('/v1/tasks/claim',{method:'POST',body:body});
+  out('queueOpOut',d); show('领到 '+d.count+' 条任务','ok'); $('btnQueueList').click();
+}catch(e){show(e.message,'err')}};
+$('btnExpire').onclick=async function(){try{
+  var d=await api('/v1/tasks/expire',{method:'POST',body:{}});
+  out('queueOpOut',d); show('回收 '+d.count+' 条过期任务','ok'); $('btnQueueList').click();
+}catch(e){show(e.message,'err')}};
+$('btnCheckpoint').onclick=async function(){try{
+  var d=await api('/v1/tasks/'+encodeURIComponent(qTask())+'/checkpoint',{method:'POST',body:{worker:$('qWorker').value.trim(),checkpoint:json($('qCheckpoint').value)}});
+  out('queueOpOut',d); show('进度已落库','ok');
+}catch(e){show(e.message,'err')}};
+$('btnRenew').onclick=async function(){try{
+  var d=await api('/v1/tasks/'+encodeURIComponent(qTask())+'/renew',{method:'POST',body:{worker:$('qWorker').value.trim(),lease:Number($('qLease').value)}});
+  out('queueOpOut',d); show('租约已续','ok');
+}catch(e){show(e.message,'err')}};
+$('btnFail').onclick=async function(){try{
+  var d=await api('/v1/tasks/'+encodeURIComponent(qTask())+'/fail',{method:'POST',body:{worker:$('qWorker').value.trim(),error:'页面触发失败'}});
+  out('queueOpOut',d); show('已失败回队，状态 '+d.status,'ok'); $('btnQueueList').click();
 }catch(e){show(e.message,'err')}};
 $('btnBranchList').onclick=async function(){try{var d=await api('/v1/branches');renderTable($('branches'),d.branches);show('分支已加载','ok')}catch(e){show(e.message,'err')}};
 $('btnBranchCreate').onclick=async function(){try{var d=await api('/v1/branches',{method:'POST',body:{name:$('bName').value.trim(),source:$('bSource').value.trim()||'main'}});show('分支 '+d.name+' 已创建','ok');$('btnBranchList').click();loadOverview()}catch(e){show(e.message,'err')}};
