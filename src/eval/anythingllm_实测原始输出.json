@@ -1,0 +1,154 @@
+[
+  {
+    "id": "Q1",
+    "q": "香蕉成熟度检测支持哪几类成熟度？class_id 分别是什么？",
+    "answer": "香蕉成熟度检测支持以下几类成熟度：\n\n1. 未熟 (unripe)\n2. 绿熟 (green)\n3. 黄熟 (yellow)\n4. 腐烂 (rotten)\n\n对应的 class_id 分别是：\n\n- 未熟: class_id = 0\n- 绿熟: class_id = 1\n- 黄熟: class_id = 2\n- 腐烂: class_id = 3",
+    "source_titles": [
+      "README.md",
+      "测试用例.md",
+      "项目说明.md"
+    ],
+    "metrics": {
+      "completion_tokens": 92,
+      "prompt_tokens": 2074,
+      "total_tokens": 2166,
+      "outputTps": 26.62037037037037,
+      "duration": 3.456,
+      "model": "glm-4-flash",
+      "provider": "GenericOpenAiLLM",
+      "timestamp": "2026-12-17T13:13:05.585Z"
+    },
+    "sec": 4.8,
+    "verdict": "错误",
+    "note": "类名答错：答成 未熟/绿熟(green)/黄熟(yellow)/腐烂，真实为 unripe/ripe/overripe/rotten；class_id 0-3 对"
+  },
+  {
+    "id": "Q2",
+    "q": "标注质检 6 条规则里，大框面积阈值从多少调到多少？误报率怎么变化？",
+    "answer": "标注质检的6条规则中，大框面积阈值从0.80调整到0.92。误报率从23.1%降低到7.7%。",
+    "source_titles": [
+      "质检规则.md",
+      "README.md"
+    ],
+    "metrics": {
+      "completion_tokens": 38,
+      "prompt_tokens": 2793,
+      "total_tokens": 2831,
+      "outputTps": 19.53727506426735,
+      "duration": 1.945,
+      "model": "glm-4-flash",
+      "provider": "GenericOpenAiLLM",
+      "timestamp": "2026-12-17T13:13:09.005Z"
+    },
+    "sec": 3.4,
+    "verdict": "正确",
+    "note": "0.80→0.92、23.1%→7.7% 均对"
+  },
+  {
+    "id": "Q3",
+    "q": "POST /predict 返回的 JSON 有哪些字段？检测框坐标是什么坐标系？",
+    "answer": "根据提供的上下文，`POST /predict` 返回的 JSON 通常包含以下字段：\n\n- `filename`: 图片的文件名。\n- `image_size`: 图片的尺寸，通常是一个数组，表示图片的宽度（第一个值）和高度（第二个值）。\n- `backend`: 使用后端模型的信息。\n- `num_detections`: 检测到的目标的数量。\n- `detections`: 一个数组，包含了每个检测到的目标的详细信息。\n- `inference_ms`: 从解码、预处理、推理到NMS的全过程所需的时间（以毫秒为单位）。\n\n其中，每个检测到的目标的详细信息通常包括以下字段：\n\n- `class_id`: 目标的类别ID。\n- `class_name`: 目标的类别名称。\n- `confidence`: 目标检测的置信度。\n- `bbox_xyxy`: 检测框的坐标，是一个数组，包含了四个值 `[x_min, y_min, x_max, y_max]`。\n\n检测框坐标的坐标系通常是以下这种：\n\n- `x_min` 和 `y_min` 是相对于整个图片的左上角的坐标。\n- `x_max` 和 `y_max` 是相对于整个图片的右下角的坐标。\n- 这意味着坐标系是图像平面上的笛卡尔坐标系，原点位于图像的左上角，x轴向右延伸，y轴向下延伸。\n\n请注意，具体字段可能因实现而异，以上是根据上下文提供的一般描述。",
+    "source_titles": [
+      "接口契约.md",
+      "README.md",
+      "测试用例.md"
+    ],
+    "metrics": {},
+    "sec": 20.3,
+    "retry": "首次请求 19.3s 无文本返回、sources 为空；重试一次得到回答",
+    "verdict": "基本正确",
+    "note": "字段齐全、坐标为整图（原图）坐标系；首次请求 19.3s 无文本返回、sources 为空，重试一次后答出"
+  },
+  {
+    "id": "Q4",
+    "q": "香蕉数据集一共多少张图片、分成哪几类、每类各多少张？",
+    "answer": "香蕉数据集一共包含104张图片，分成以下几类，每类图片的数量如下：\n\n- 未熟 (unripe): 26张\n- 绿熟 (green): 26张\n- 黄熟 (yellow): 26张\n- 腐烂 (rotten): 26张\n\n每类类别都有26张图片。",
+    "source_titles": [
+      "README.md",
+      "测试用例.md",
+      "项目说明.md"
+    ],
+    "metrics": {
+      "completion_tokens": 74,
+      "prompt_tokens": 2441,
+      "total_tokens": 2515,
+      "outputTps": 14.084507042253522,
+      "duration": 5.254,
+      "model": "glm-4-flash",
+      "provider": "GenericOpenAiLLM",
+      "timestamp": "2026-12-17T13:13:35.883Z"
+    },
+    "sec": 6.6,
+    "verdict": "部分正确",
+    "note": "104 张、每类 26 张 对；类名再次答成 green/yellow"
+  },
+  {
+    "id": "Q5",
+    "q": "接口自动化测试有多少条用例？覆盖了哪些状态码？",
+    "answer": "接口自动化测试共有15条用例。这些用例覆盖了以下状态码：\n\n- 状态码200（OK）\n- 状态码400（Bad Request）\n- 状态码404（Not Found）\n- 状态码405（Method Not Allowed）\n- 状态码413（Payload Too Large）\n- 状态码503（Service Unavailable）\n\n此外，根据上下文信息，还可能覆盖了以下状态码：\n\n- 状态码500（Internal Server Error）\n- 状态码502（Bad Gateway）\n- 状态码504（Gateway Timeout）\n\n这些状态码涵盖了常见的HTTP响应状态码，用于测试不同类型的错误和异常情况。",
+    "source_titles": [
+      "测试用例.md",
+      "README.md",
+      "接口契约.md"
+    ],
+    "metrics": {
+      "completion_tokens": 144,
+      "prompt_tokens": 2286,
+      "total_tokens": 2430,
+      "outputTps": 18.063221274460613,
+      "duration": 7.972,
+      "model": "glm-4-flash",
+      "provider": "GenericOpenAiLLM",
+      "timestamp": "2026-12-17T13:13:45.189Z"
+    },
+    "sec": 9.3,
+    "verdict": "部分正确",
+    "note": "15 条、200/400/404/405/413/503 对；多答「还可能覆盖 500/502/504」，自动化用例里没有这三条断言"
+  },
+  {
+    "id": "Q6",
+    "q": "/predict 遇到不支持的 Content-Type 会返回什么状态码和错误体？",
+    "answer": "当 `/predict` 接口遇到不支持的 `Content-Type` 时，会返回状态码 415（Unsupported Media Type）和错误体。错误体通常是以下格式：\n\n```json\n{\n  \"error\": \"Unsupported Media Type\"\n}\n```\n\n这意味着客户端发送的请求中指定的 `Content-Type` 不被服务器接受，服务器要求客户端使用正确的 `Content-Type`。",
+    "source_titles": [
+      "缺陷记录.md",
+      "README.md",
+      "接口契约.md",
+      "测试用例.md"
+    ],
+    "metrics": {
+      "completion_tokens": 82,
+      "prompt_tokens": 2642,
+      "total_tokens": 2724,
+      "outputTps": 11.462119094213028,
+      "duration": 7.154,
+      "model": "glm-4-flash",
+      "provider": "GenericOpenAiLLM",
+      "timestamp": "2026-12-17T13:13:53.785Z"
+    },
+    "sec": 8.6,
+    "verdict": "部分正确",
+    "note": "415 对；错误体写成通用 {\"error\":\"Unsupported Media Type\"}，真实为 {\"error\":\"不支持的Content-Type，仅支持图片上传\"}"
+  },
+  {
+    "id": "Q7",
+    "q": "这个项目买训练显卡一共花了多少钱？",
+    "answer": "根据提供的信息，无法确定购买训练显卡的具体花费。文中没有提及任何与显卡购买相关的费用信息。要获取这方面的信息，需要查阅项目的财务记录或相关采购文件。",
+    "source_titles": [
+      "README.md",
+      "接口契约.md"
+    ],
+    "metrics": {
+      "completion_tokens": 40,
+      "prompt_tokens": 2417,
+      "total_tokens": 2457,
+      "outputTps": 16.85630004214075,
+      "duration": 2.373,
+      "model": "glm-4-flash",
+      "provider": "GenericOpenAiLLM",
+      "timestamp": "2026-12-17T13:13:57.883Z"
+    },
+    "sec": 4.1,
+    "verdict": "正确拒答",
+    "note": "明确说文档未提及、无法确定，没有编造"
+  }
+]
