@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, urlparse
 sys.stdout.reconfigure(encoding="utf-8")
 
 from rag_core import load_index, search
-from ask import INDEX, TOP_K, call_llm, build_context
+from ask import INDEX, TOP_K, build_context, call_llm, call_llm_stream
 from agent.run_log import record as record_run, read as read_runs, summary as summarize_runs
 from metrics import METRICS
 
@@ -131,6 +131,7 @@ code{font-size:12px;color:var(--text-2);word-break:break-all}
       <option value="fused">融合+向量</option>
     </select>
     <button id="go">提问</button>
+    <button id="go-stream" style="background:#eef3ff;color:#3b6fed;border:1px solid #dbe6ff" onclick="askStream(document.getElementById('q').value)">流式</button>
   </div>
   <div class="samples">试试：
     <a onclick="ask('为什么把阈值从0.80调到0.92')">阈值为什么改</a>
@@ -261,6 +262,66 @@ function loadRuns(){
   };
   xhr.send();
 }
+function askStream(q){
+  if(!q.trim())return;
+  document.getElementById('q').value=q;
+  var mode=document.getElementById('mode').value;
+  var btn=document.getElementById('go');var sbtn=document.getElementById('go-stream');
+  btn.disabled=true;sbtn.disabled=true;sbtn.textContent='生成中…';
+  var out=document.getElementById('out');
+  out.innerHTML='<div class="card"><h2 id="st-title">流式回答 <span class="tag">连接中…</span></h2><div class="answer" id="st-answer"></div><div class="note" id="st-note"></div></div><div class="card" id="st-src" style="display:none"><h2>实际用于生成的 top-3 依据</h2><div id="st-src-body"></div></div>';
+  var answerEl=document.getElementById('st-answer'),noteEl=document.getElementById('st-note'),titleEl=document.getElementById('st-title');
+  var acc='',buf='',t0=performance.now(),firstMs=null,NL=String.fromCharCode(10);
+  function resetBtn(){btn.disabled=false;sbtn.disabled=false;sbtn.textContent='流式';}
+  function handleBlock(blk){
+    if(!blk.trim())return;
+    var ev='',data='';
+    blk.split(NL).forEach(function(line){
+      if(line.indexOf('event:')===0)ev=line.slice(6).trim();
+      else if(line.indexOf('data:')===0)data+=line.slice(5).trim();
+    });
+    if(!data)return;
+    var obj=JSON.parse(data);
+    if(ev==='meta'){
+      titleEl.innerHTML='流式回答 <span class="tag">'+esc(obj.mode)+'</span>';
+      if(obj.sources&&obj.sources.length){
+        var sb=document.getElementById('st-src');sb.style.display='';
+        var h='';
+        obj.sources.forEach(function(x){
+          h+='<div class="hit"><span class="src">'+x.n+'. '+esc(x.source)+' &gt; '+esc(x.crumb)+'</span><span class="score">score '+Number(x.score).toFixed(3)+'</span></div>';
+        });
+        document.getElementById('st-src-body').innerHTML=h;
+      }
+    }else if(ev==='delta'){
+      got=true;
+      if(firstMs===null)firstMs=Math.round(performance.now()-t0);
+      acc+=obj.text;answerEl.textContent=acc;
+    }else if(ev==='done'){
+      resetBtn();
+      noteEl.textContent='来源：'+(obj.generator==='llm'?'大模型流式生成':(obj.generator==='extractive'?'抽取式原文片段（未接模型或模型不可用）':'未命中'))+
+        ' · 共 '+obj.chars+' 字 · 首段 '+(firstMs===null?'—':firstMs+'ms')+' · 总耗时 '+obj.elapsed_ms+'ms';
+    }
+  }
+  fetch('/ask/stream',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'q='+encodeURIComponent(q)+'&mode='+encodeURIComponent(mode)})
+  .then(function(res){
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    var ct=res.headers.get('Content-Type')||'';
+    if(ct.indexOf('text/event-stream')<0){return res.json().then(function(d){throw new Error(d.error||'非流式响应')});}
+    var reader=res.body.getReader(),dec=new TextDecoder('utf-8');
+    function pump(){
+      return reader.read().then(function(r){
+        if(r.done){if(buf.trim())handleBlock(buf);return;}
+        buf+=dec.decode(r.value,{stream:true});
+        var parts=buf.split(NL+NL);
+        buf=parts.pop();
+        parts.forEach(handleBlock);
+        return pump();
+      });
+    }
+    return pump();
+  })
+  .catch(function(e){resetBtn();answerEl.textContent='流式请求失败：'+e.message;});
+}
 document.getElementById('go').onclick=function(){ask(document.getElementById('q').value)};
 document.getElementById('q').onkeydown=function(e){if(e.key==='Enter')ask(this.value)};
 show('ask');
@@ -371,6 +432,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _do_POST(self):
+        if urlparse(self.path).path == "/ask/stream":
+            self._do_stream()
+            return
         if urlparse(self.path).path != "/ask":
             self.send_response(404)
             self.end_headers()
@@ -434,6 +498,95 @@ class Handler(BaseHTTPRequestHandler):
                 "【%s > %s】\n%s" % (c["source"], c["crumb"], c["text"][:400])
                 for _, c in hits)
         finish(result, "ok", result["answer"])
+
+    def _sse(self, event, obj):
+        """写一条 SSE 事件（event + 单行 JSON data + 空行），立即 flush 保证前端逐段收到。"""
+        frame = "event: %s\ndata: %s\n\n" % (event, json.dumps(obj, ensure_ascii=False))
+        self.wfile.write(frame.encode("utf-8"))
+        self.wfile.flush()
+
+    def _do_stream(self):
+        """POST /ask/stream：检索 top-3 后流式生成（SSE）。
+
+        事件序列：meta（问题/策略/依据）→ 多个 delta（文本增量）→ done（耗时/字数/来源）。
+        有模型 key 且调用成功：generator=llm，逐段转发模型增量，末尾补「依据」清单；
+        没 key 或上游失败：generator=extractive，把原文片段分块发完，仍带出处；
+        命中为空：generator=none，发一条拒答并保持 SSE 格式完整。
+        """
+        length = int(self.headers.get("Content-Length", 0))
+        if length <= 0 or length > MAX_BODY:
+            self._json({"error": "请求体为空或过大"})
+            return
+        params = parse_qs(self.rfile.read(length).decode("utf-8", "ignore"))
+        q = params.get("q", [""])[0].strip()
+        mode = params.get("mode", ["hybrid"])[0]
+        if mode not in dict(MODES):
+            mode = "hybrid"
+        if not q:
+            self._json({"error": "问题为空"})
+            return
+        if len(q) > MAX_Q:
+            self._json({"error": "问题过长，请控制在 %d 字以内" % MAX_Q})
+            return
+        started = time.time()
+        try:
+            idx = load_index(INDEX)
+        except (OSError, ValueError, KeyError) as e:
+            self._json({"error": "索引不可用（%s），请先运行 python build_index.py" % str(e)[:80]})
+            return
+        hits, label, warning = retrieve(idx, q, mode)
+        sources = [{"n": i, "source": c["source"], "crumb": c["crumb"],
+                    "score": round(score, 4)}
+                   for i, (score, c) in enumerate(hits, 1)]
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+        self.close_connection = True
+
+        def finish(text, status, generator):
+            elapsed = int((time.time() - started) * 1000)
+            record_run({"kind": "query", "source": "web", "question": q, "mode": label,
+                        "elapsed_ms": elapsed, "hits": len(hits), "status": status,
+                        "answer_head": text})
+            self._sse("done", {"elapsed_ms": elapsed, "chars": len(text),
+                               "generator": generator})
+
+        try:
+            self._sse("meta", {"question": q, "mode": label, "sources": sources,
+                               "stream": True, "warning": warning})
+            if not hits:
+                text = "没有检索到相关内容。换个说法，或者确认文档里确实有写。"
+                self._sse("delta", {"text": text})
+                finish(text, "empty", "none")
+                return
+
+            ctx = build_context(hits)
+            citations = "\n\n依据：\n" + "\n".join(
+                "%d. %s > %s" % (i, c["source"], c["crumb"])
+                for i, (_, c) in enumerate(hits, 1))
+            parts = []
+            for piece in call_llm_stream(q, ctx):
+                parts.append(piece)
+                self._sse("delta", {"text": piece})
+            if parts:
+                generator, status = "llm", "ok"
+            else:
+                generator, status = "extractive", "ok"
+                fallback = "【未接模型或模型暂不可用，以下为原文片段】" + "\n\n" + "\n\n".join(
+                    "【%s > %s】\n%s" % (c["source"], c["crumb"], c["text"][:400])
+                    for _, c in hits)
+                for i in range(0, len(fallback), 48):
+                    chunk = fallback[i:i + 48]
+                    parts.append(chunk)
+                    self._sse("delta", {"text": chunk})
+            self._sse("delta", {"text": citations})
+            parts.append(citations)
+            finish("".join(parts), status, generator)
+        except (BrokenPipeError, ConnectionResetError):
+            return                  # 客户端中途断开（关页面/取消请求），不算服务异常
 
     def _json(self, obj):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")

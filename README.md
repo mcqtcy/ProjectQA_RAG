@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/mcqtcy/ProjectQA_RAG/actions/workflows/ci.yml/badge.svg)
 
-> **English TL;DR** — A zero-dependency document QA system over 13 Markdown files (128 chunks): pure-stdlib Chinese bigram indexing, TF-IDF/BM25 dual recall with structural reranking, 26-answer evaluation (92.5% key-point coverage, weighted Kappa 0.79), citation checks, guardrail tests and a six-step offline regression (~2s per run). Runs in GitHub Actions CI on push and weekly.
+> **English TL;DR** — A zero-dependency document QA system over 13 Markdown files (128 chunks): pure-stdlib Chinese bigram indexing, TF-IDF/BM25 dual recall with structural reranking, 26-answer evaluation (92.5% key-point coverage, weighted Kappa 0.79), citation checks, an SSE streaming answer endpoint (`POST /ask/stream`) with extractive fallback, guardrail tests and a six-step offline regression (~2s per run). Runs in GitHub Actions CI on push and weekly.
 
 把三个项目的 13 份 Markdown 文档（128 条切片）做成可检索的知识库。问「为什么把阈值从 0.80 调到 0.92」，返回原文段落并标注出处（文件 > 小节），而不是让模型凭印象回答。
 
@@ -211,6 +211,19 @@ python web_ui.py          # 然后打开 http://127.0.0.1:8765
 `web_ui.py` 只用标准库 `http.server`，检索直接调 `rag_core.search`、生成直接调
 `ask.call_llm`，和命令行共用同一套逻辑，没有第二份实现。
 
+### 流式问答接口 `/ask/stream`（SSE）
+
+输入框右侧的「流式」按钮，或直接 `POST /ask/stream`（`q` + `mode`）：服务端检索 top-3 后按 `meta → delta → done` 推送 `text/event-stream`，模型每生成一段就转发一段，末尾统一补「依据」。有 key 时 `generator=llm`；无 key 或上游失败自动降级为分块发送的原文片段（`extractive`），检索为空发拒答（`none`），三种情况事件格式一致。
+
+```bash
+curl -N -X POST http://127.0.0.1:8765/ask/stream \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  --data-urlencode "q=为什么把阈值从0.80调到0.92" --data-urlencode "mode=hybrid"
+cd src && python -m unittest test_stream.py -v     # 7 条离线单测（假上游 SSE，不联网）
+```
+
+本机 2026-12-17 实测（`glm-4-flash`，问题「为什么把阈值从0.80调到0.92？请给出依据。」）：首段 delta **1.29 秒**到达，完整 574 字用时 19.18 秒，267 个 delta，`generator=llm`，`meta.sources` 带 3 份文件与小节。协议、事件字段、测试清单与边界见 [docs/流式接口.md](src/docs/流式接口.md)。
+
 ## 运行看板
 
 ```bash
@@ -304,8 +317,9 @@ python doc_lint.py --selftest          # 用内置坏样例验证每条规则能
 ```
 build_index.py    建索引
 rag_core.py       切片、分词、打分、召回
-ask.py            问答入口（含 OpenAI 兼容调用）
-web_ui.py         本地问答网页（标准库 http.server）
+ask.py            问答入口（含 OpenAI 兼容调用与流式 call_llm_stream）
+web_ui.py         本地问答网页（标准库 http.server，含 /ask/stream SSE 接口）
+test_stream.py    流式接口单测：7 条，假上游 SSE 端到端（不联网）
 kb_admin.py       知识库管理页：上传、标签、权限、检索调试、使用统计
 doc_lint.py       Markdown 质检：8 条规则，可接 CI
 doc_parser.py     Word 文档解析：标准库读 docx 的 XML，输出结构化 JSON
