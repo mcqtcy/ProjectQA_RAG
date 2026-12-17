@@ -179,6 +179,14 @@ function copyAnswer(btn){
   btn.textContent='已复制';btn.className='copy-btn done';
   setTimeout(function(){btn.textContent='复制答案';btn.className='copy-btn'},1600);
 }
+function exportMd(){
+  var ans=document.getElementById('answer-text').innerText;
+  var q=document.getElementById('q').value;
+  var mode=document.getElementById('mode').value;
+  var md='# RAG 问答记录\n\n- **问题**：'+q+'\n- **策略**：'+mode+'\n- **时间**：'+new Date().toLocaleString()+'\n\n## 回答\n\n'+ans+'\n';
+  var blob=new Blob([md],{type:'text/markdown;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rag_answer.md';a.click();URL.revokeObjectURL(a.href);
+}
 function show(k){
   document.getElementById('page-ask').style.display=k==='ask'?'':'none';
   document.getElementById('page-agent').style.display=k==='agent'?'':'none';
@@ -207,7 +215,7 @@ function ask(q){
     var h='';
     h+='<div class="card"><h2>回答 <span class="tag">'+esc(d.mode_label)+'</span>'+
        '<span class="tag '+(isEmpty?'warn':'ok')+'">'+(isEmpty?'未命中':d.elapsed_ms+'ms')+'</span>'+
-       '<span class="spacer"></span><button class="copy-btn" id="copybtn" onclick="copyAnswer(this)">复制答案</button></h2>'+
+       '<span class="spacer"></span><button class="copy-btn" onclick="exportMd()">导出 MD</button><button class="copy-btn" id="copybtn" onclick="copyAnswer(this)">复制答案</button></h2>'+
        '<div class="answer" id="answer-text">'+hl(esc(d.answer),q)+'</div></div>';
     if(!d.selected.length){
       h+='<div class="card"><div class="empty"><div class="ico">⌕</div><div>知识库里没有相关切片</div>'+
