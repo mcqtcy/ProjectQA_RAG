@@ -5,3 +5,5 @@ llm_config.json
 vectors.json
 kb_meta.json
 src/agent/data/run_log.jsonl
+dbgate/dbgate_data/
+dbgate/__pycache__/
