@@ -424,5 +424,97 @@ class HttpTests(GatewayTestBase):
         self.assertEqual((code, r["error"]), (404, "not_found"))
 
 
+class AdminApiTests(GatewayTestBase):
+    """管理后台：静态页面 + admin API（签发/吊销令牌、通用查询、慢操作、审计）。"""
+
+    def setUp(self):
+        super().setUp()
+        self.srv = make_server(self.gw, "127.0.0.1", 0)
+        self.port = self.srv.server_address[1]
+        self.th = threading.Thread(target=self.srv.serve_forever, daemon=True)
+        self.th.start()
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.th.join(timeout=3)
+        super().tearDown()
+
+    def req(self, method, path, body=None, token=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        h = {"Content-Type": "application/json"}
+        if token:
+            h["Authorization"] = "Bearer " + token
+        payload = None if body is None else json.dumps(body).encode("utf-8")
+        conn.request(method, path, body=payload, headers=h)
+        resp = conn.getresponse()
+        raw = resp.read().decode("utf-8")
+        conn.close()
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = raw
+        return resp.status, data
+
+    def test_admin_page_and_overview(self):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.request("GET", "/admin")
+        resp = conn.getresponse()
+        html = resp.read().decode("utf-8")
+        conn.close()
+        self.assertEqual(resp.status, 200)
+        self.assertIn("dbgate · 数据网关管理台", html)
+        self.assertIn("/v1/admin/overview", html)
+        code, data = self.req("GET", "/v1/admin/overview", token=self.raw_app)
+        self.assertEqual((code, data["error"]), (403, "forbidden"))
+        code, data = self.req("GET", "/v1/admin/overview", token=self.raw_admin)
+        self.assertEqual(code, 200)
+        self.assertEqual(data["status"], "ok")
+        self.assertEqual(data["tables"]["tenants"], 2)
+        self.assertIn("size", data["pool"])
+
+    def test_token_issue_and_revoke_via_admin_api(self):
+        code, data = self.req("POST", "/v1/admin/tokens",
+                              {"tenant_id": "acme", "role": "app"}, token=self.raw_admin)
+        self.assertEqual(code, 201)
+        raw = data["token"]
+        self.assertTrue(raw.startswith("dbg_"))
+        code, _ = self.req("GET", "/v1/items", token=raw)
+        self.assertEqual(code, 200)
+        code, data = self.req("POST", "/v1/admin/tokens/revoke",
+                              {"token": raw}, token=self.raw_admin)
+        self.assertEqual((code, data["revoked"]), (200, 1))
+        code, data = self.req("GET", "/v1/items", token=raw)
+        self.assertEqual((code, data["error"]), (401, "unauthorized"))
+
+    def test_admin_query_and_diagnostics(self):
+        code, data = self.req("POST", "/v1/admin/query",
+                              {"table": "app_items", "op": "insert",
+                               "values": {"title": "后台写入"}}, token=self.raw_admin)
+        self.assertEqual(code, 200)
+        rid = data["rows"]["id"]
+        code, data = self.req("POST", "/v1/admin/query",
+                              {"table": "app_items", "op": "select",
+                               "where": {"id": rid}}, token=self.raw_admin)
+        self.assertEqual(code, 200)
+        self.assertEqual(data["rows"][0]["title"], "后台写入")
+        self.assertEqual(data["rows"][0]["tenant_id"], "acme")
+        code, data = self.req("GET", "/v1/admin/audit?limit=20", token=self.raw_admin)
+        self.assertEqual(code, 200)
+        self.assertTrue(data["audit"])
+        code, data = self.req("GET", "/v1/admin/slow?threshold=0", token=self.raw_admin)
+        self.assertEqual(code, 200)
+        self.assertTrue(data["groups"])
+        code, data = self.req("GET", "/v1/admin/slow?threshold=abc", token=self.raw_admin)
+        self.assertEqual((code, data["error"]), (400, "invalid_request"))
+
+    def test_tenants_endpoint_counts_tokens(self):
+        code, data = self.req("GET", "/v1/admin/tenants", token=self.raw_admin)
+        self.assertEqual(code, 200)
+        by_id = {r["id"]: r for r in data["tenants"]}
+        self.assertEqual(by_id["acme"]["token_count"], 3)  # admin/app/agent
+        self.assertEqual(by_id["globex"]["token_count"], 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -387,8 +387,9 @@ bash ops/stop.sh           # 停止
 - **连接池**：固定 4 条连接，借出记 `in_use`、归还前回滚；8 线程各写 40 条共 320 条全部成功，结束后 `in_use=0`；池满等待超时报 503。
 - **任务状态与记忆**：状态机 `pending → running → done / failed`，跳步 409；`finish_task` 在同一事务里置 done + 写结果 + 写记忆，记忆不合法整套回滚；记忆按 `(租户, agent, key)` 唯一，重写 `version+1`，支持 TTL。
 - **数据库分支**：在线备份复制出分支库，写入互不影响，`X-Branch` 请求头切分支；分支名过正则，`main` 保留，删除时清理 `-wal/-shm`。
+- **管理台**：新增 `dbgate/web.html` 单页与 `/v1/admin/*` 接口，可在页面上签发/吊销令牌、通用查询、读写任务与记忆、管理分支、看慢操作与审计；所有数据接口只认 admin 令牌。
 - **迁移与备份恢复**：SQL 迁移按文件顺序执行并记录 SHA-256，已应用跳过、文件被改报错、失败整份回滚；`backup.py` 在线备份 + 清单（sha256 / 大小 / 完整性 / 各表行数），恢复前先验哈希与 `integrity_check`。
 - **诊断**：审计日志记录成功与拒绝（含耗时），`slow_report` 按 op/表 汇总；`diagnose.py --bench` 实测 2 万行 200 次查询，建 `(tenant_id, title)` 索引前 `SCAN`，之后 `SEARCH USING COVERING INDEX`，中位 1.4055ms → 0.1572ms，P95 1.8087ms → 0.2335ms。
-- **测试**：`dbgate/test_dbgate.py` 20 条 unittest（迁移 3、认证权限 5、任务记忆 3、连接池 2、备份恢复 1、分支 1、审计诊断 2、HTTP 3），离线 3.8 秒全过，已接入 CI。
+- **测试**：`dbgate/test_dbgate.py` 24 条 unittest（迁移 3、认证权限 5、任务记忆 3、连接池 2、备份恢复 1、分支 1、审计诊断 2、HTTP 3、管理台 4），离线 6.0 秒全过，已接入 CI。
 
 边界：实际跑的是 SQLite，没有 PostgreSQL / Supabase 环境；权限与隔离是自己写的服务层过滤，不是 PostgreSQL 的 RLS 策略；只做单机，不含分布式与多副本。
