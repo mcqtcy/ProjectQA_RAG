@@ -94,7 +94,7 @@ python citation_check.py --selftest       # 四类问题用内置样例验证触
 | 答案对不对 | `eval/run_eval.py` | 26 条（20 可答 / 6 拒答），完全命中 90%，要点平均覆盖 92.5%，两套判据一致率 96.2%、加权 Kappa 0.79 |
 | 工具调用合不合规 | `eval/agent_eval.py` | 8 条任务跑三次，完成率均 5/8，工具选择 8/8；失败集中在数字引用，不在选工具 |
 
-两份报告的结论、踩过的坑与评测集的三次修正记录在 [eval/README.md](src/eval/README.md)，方法梳理在 [docs/评测方法.md](src/docs/评测方法.md)；五层测试用例（检索 20 条 / 答案 26 条 / Agent 8 条×3 次 / 护栏 11 条 / SSE 7 条）的设计方法、判定与实测结果在 [docs/智能体测试用例设计.md](src/docs/智能体测试用例设计.md)。
+两份报告的结论、踩过的坑与评测集的三次修正记录在 [eval/README.md](src/eval/README.md)，方法梳理在 [docs/评测方法.md](src/docs/评测方法.md)；五层测试用例（检索 20 条 / 答案 26 条 / Agent 8 条×3 次 / 护栏 11 条 / SSE 7 条）的设计方法、判定与实测结果在 [docs/智能体测试用例设计.md](src/docs/智能体测试用例设计.md)。另外用 AnythingLLM Desktop v1.21.0（generic-openai → 智谱 glm-4-flash + embedding-2，LanceDB）对香蕉项目 6 份文档做了 7 题实测：完全正确 2 题、重试后基本正确 1 题、错误 1 题、部分正确 3 题，对照与原始输出见 [docs/anythingllm_对比实测.md](src/docs/anythingllm_对比实测.md) 与 [eval/anythingllm_实测原始输出.json](src/eval/anythingllm_实测原始输出.json)。
 
 ## 向量检索通道（实测未采用）
 
@@ -337,6 +337,7 @@ docs/案例卡.md      一页版案例：问题、做法、指标、被推翻的
 docs/评测方法.md    从单轮问答到工具调用的评测方法梳理
 docs/prompt模板与用法.md  三套在系统里使用的 prompt、设计点与验收判据
 docs/文档解析与格式规则.md  docx 结构解析与七条格式规则的口径、自测与边界
+docs/anythingllm_对比实测.md  AnythingLLM Desktop v1.21.0 对香蕉 6 份文档的 7 题实测，与自研 RAG 对照（2026-12-17）
 ```
 
 ---
