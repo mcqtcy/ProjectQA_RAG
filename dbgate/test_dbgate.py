@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """dbgate 离线单测：迁移、认证、权限、租户隔离、连接池、任务、记忆、分支、备份恢复、诊断、HTTP。"""
+import contextlib
 import http.client
 import json
 import os
@@ -54,11 +55,11 @@ class MigrationTests(unittest.TestCase):
     def test_apply_once_then_skip(self):
         conn = sqlite3.connect(os.path.join(self.tmp, "a.db"))
         first = apply_migrations(conn, MIG)
-        self.assertEqual(first, ["001_init.sql", "002_indexes.sql"])
+        self.assertEqual(first, ["001_init.sql", "002_indexes.sql", "003_task_queue.sql"])
         second = apply_migrations(conn, MIG)
         self.assertEqual(second, [])
         rows = conn.execute("SELECT version, checksum FROM schema_migrations ORDER BY version").fetchall()
-        self.assertEqual([r[0] for r in rows], ["001_init.sql", "002_indexes.sql"])
+        self.assertEqual([r[0] for r in rows], ["001_init.sql", "002_indexes.sql", "003_task_queue.sql"])
         self.assertEqual(len(rows[0][1]), 64)
         conn.close()
 
@@ -514,6 +515,152 @@ class AdminApiTests(GatewayTestBase):
         by_id = {r["id"]: r for r in data["tenants"]}
         self.assertEqual(by_id["acme"]["token_count"], 3)  # admin/app/agent
         self.assertEqual(by_id["globex"]["token_count"], 1)
+
+
+class TaskQueueTests(GatewayTestBase):
+    @contextlib.contextmanager
+    def pool_acquire(self):
+        with self.gw.pool.acquire() as conn:
+            yield conn
+
+    def setUp(self):
+        super().setUp()
+        self.srv = make_server(self.gw, "127.0.0.1", 0)
+        self.port = self.srv.server_address[1]
+        self.th = threading.Thread(target=self.srv.serve_forever, daemon=True)
+        self.th.start()
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.th.join(timeout=3)
+        super().tearDown()
+
+    def req(self, method, path, body=None, token=None, headers=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        h = {"Content-Type": "application/json"}
+        if token:
+            h["Authorization"] = "Bearer " + token
+        if headers:
+            h.update(headers)
+        payload = None if body is None else json.dumps(body).encode("utf-8")
+        conn.request(method, path, body=payload, headers=h)
+        resp = conn.getresponse()
+        data = json.loads(resp.read().decode("utf-8"))
+        conn.close()
+        return resp.status, data
+
+    def test_claim_is_atomic_and_fifo(self):
+        ids = []
+        for i in range(4):
+            ids.append(self.gw.create_task(self.agent, "qa", {"n": i})["id"])
+        a = self.gw.claim_task(self.agent, "bot_1", lease=5, limit=2)
+        b = self.gw.claim_task(self.agent, "bot_2", lease=5, limit=2)
+        self.assertEqual([t["id"] for t in a["claimed"]], ids[:2])
+        self.assertEqual([t["id"] for t in b["claimed"]], ids[2:])
+        self.assertEqual(self.gw.claim_task(self.agent, "bot_3", lease=5)["count"], 0)
+        for t in a["claimed"] + b["claimed"]:
+            self.assertEqual(t["status"], "running")
+            self.assertEqual(t["attempts"], 1)
+        self.assertEqual(self.gw.get_task(self.agent, ids[0])["worker"], "bot_1")
+
+    def test_concurrent_claim_no_duplicate(self):
+        ids = [self.gw.create_task(self.agent, "qa", {"n": i})["id"] for i in range(12)]
+        got = []
+        lock = threading.Lock()
+
+        def run(worker):
+            for _ in range(6):
+                r = self.gw.claim_task(self.agent, worker, lease=30, limit=1)
+                for t in r["claimed"]:
+                    with lock:
+                        got.append(t["id"])
+
+        threads = [threading.Thread(target=run, args=("bot_%d" % i,)) for i in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(sorted(got), sorted(ids))
+        self.assertEqual(len(set(got)), len(ids))
+
+    def test_checkpoint_survives_fail_and_requeue(self):
+        tid = self.gw.create_task(self.agent, "qa", {"q": "x"})["id"]
+        self.gw.claim_task(self.agent, "bot_1", lease=5)
+        self.gw.save_checkpoint(self.agent, tid, {"step": 2, "done": ["retrieve"]}, worker="bot_1")
+        r = self.gw.fail_task(self.agent, tid, "上游超时", worker="bot_1")
+        self.assertEqual(r["status"], "pending")
+        self.assertEqual(r["checkpoint"], {"step": 2, "done": ["retrieve"]})
+        again = self.gw.claim_task(self.agent, "bot_2", lease=5)
+        self.assertEqual(again["claimed"][0]["checkpoint"], {"step": 2, "done": ["retrieve"]})
+        self.assertEqual(again["claimed"][0]["attempts"], 2)
+        self.assertEqual(self.gw.get_task(self.agent, tid)["last_error"], "上游超时")
+
+    def test_fail_to_limit_then_failed_and_no_reclaim(self):
+        tid = self.gw.create_task(self.agent, "qa")["id"]
+        for i in range(3):
+            r = self.gw.claim_task(self.agent, "bot", lease=5)
+            self.assertEqual(r["count"], 1)
+            out = self.gw.fail_task(self.agent, tid, "第%d次失败" % (i + 1), worker="bot")
+            self.assertEqual(out["status"], "pending" if i < 2 else "failed")
+        self.assertEqual(self.gw.claim_task(self.agent, "bot", lease=5)["count"], 0)
+        self.assertEqual(self.gw.get_task(self.agent, tid)["status"], "failed")
+
+    def test_lease_renew_and_expire_recycle(self):
+        tid = self.gw.create_task(self.agent, "qa")["id"]
+        self.gw.claim_task(self.agent, "bot_1", lease=1)
+        # 直接把租约改到过去，模拟 worker 卡死后到期（无需真的等 1 秒）
+        with self.pool_acquire() as conn:
+            conn.execute("UPDATE agent_tasks SET leased_until=? WHERE id=?", (time.time() - 1, tid))
+        with self.assertRaises(ConflictError):
+            self.gw.renew_lease(self.agent, tid, "bot_2", lease=5)
+        with self.assertRaises(ConflictError):
+            self.gw.renew_lease(self.agent, tid, "bot_1", lease=5)
+        out = self.gw.expire_leases(self.agent)
+        self.assertEqual(out["count"], 1)
+        self.assertEqual(out["expired"][0]["status"], "pending")
+        again = self.gw.claim_task(self.agent, "bot_2", lease=30)
+        self.assertEqual(again["claimed"][0]["attempts"], 2)
+        self.assertEqual(self.gw.expire_leases(self.agent)["count"], 0)
+
+    def test_checkpoint_validation_and_tenant_isolation(self):
+        tid = self.gw.create_task(self.agent, "qa")["id"]
+        self.gw.claim_task(self.agent, "bot_1", lease=5)
+        with self.assertRaises(ValidationError):
+            self.gw.save_checkpoint(self.agent, tid, ["bad"], worker="bot_1")
+        with self.assertRaises(ConflictError):
+            self.gw.save_checkpoint(self.agent, tid, {"a": 1}, worker="bot_2")
+        with self.assertRaises(NotFoundError):
+            self.gw.get_task(self.app_b, tid)  # 另一个租户看不到本租户任务
+        self.assertEqual(self.gw.claim_task(self.app_b, "bot", lease=5)["count"], 0)
+        self.assertEqual(self.gw.list_tasks(self.app_b)["count"], 0)
+        self.assertEqual(self.gw.list_tasks(self.agent, status="running")["count"], 1)
+
+    def test_http_queue_endpoints(self):
+        code, data = self.req("POST", "/v1/tasks",
+                              {"agent": "qa", "payload": {"q": 1}}, token=self.raw_agent)
+        self.assertEqual(code, 201)
+        tid = data["id"]
+        code, data = self.req("POST", "/v1/tasks/claim",
+                              {"worker": "bot", "lease": 5}, token=self.raw_agent)
+        self.assertEqual((code, data["count"]), (200, 1))
+        code, data = self.req("POST", "/v1/tasks/" + tid + "/checkpoint",
+                              {"worker": "bot", "checkpoint": {"step": 1}}, token=self.raw_agent)
+        self.assertEqual((code, data["checkpoint"]), (200, {"step": 1}))
+        code, data = self.req("POST", "/v1/tasks/" + tid + "/renew",
+                              {"worker": "bot", "lease": 10}, token=self.raw_agent)
+        self.assertEqual(code, 200)
+        code, data = self.req("POST", "/v1/tasks/" + tid + "/fail",
+                              {"worker": "bot", "error": "x"}, token=self.raw_agent)
+        self.assertEqual((code, data["status"]), (200, "pending"))
+        code, data = self.req("GET", "/v1/tasks?status=pending", token=self.raw_agent)
+        self.assertEqual((code, data["count"]), (200, 1))
+        self.assertEqual(data["tasks"][0]["checkpoint"], {"step": 1})
+        code, data = self.req("POST", "/v1/tasks/expire", {}, token=self.raw_agent)
+        self.assertEqual((code, data["count"]), (200, 0))
+        code, data = self.req("POST", "/v1/tasks/claim",
+                              {"worker": "bad name"}, token=self.raw_agent)
+        self.assertEqual((code, data["error"]), (400, "invalid_request"))
 
 
 if __name__ == "__main__":

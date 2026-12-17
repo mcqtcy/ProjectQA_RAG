@@ -414,7 +414,8 @@ class Gateway:
             except sqlite3.IntegrityError as exc:
                 raise ConflictError("任务 ID 已存在：%s" % tid) from exc
             return {"id": tid, "tenant_id": identity.tenant, "agent": agent,
-                    "status": "pending", "payload": payload}
+                    "status": "pending", "payload": payload, "attempts": 0,
+                    "max_attempts": 3}
         except GatewayError as exc:
             err = exc
             raise
@@ -442,6 +443,7 @@ class Gateway:
                 row = self._task_row(conn, identity, task_id)
             row["payload"] = json.loads(row["payload"]) if row["payload"] else None
             row["result"] = json.loads(row["result"]) if row["result"] else None
+            row["checkpoint"] = json.loads(row["checkpoint"]) if row["checkpoint"] else None
             return row
         except GatewayError as exc:
             err = exc
@@ -518,6 +520,262 @@ class Gateway:
             raise
         finally:
             self._audit(identity, "update", "agent_tasks", err is None,
+                        None if err is None else str(err),
+                        (time.perf_counter() - t0) * 1000)
+
+    # ---------- Agent 任务队列：领取、租约、断点续跑、重试 ----------
+    def claim_task(self, identity, worker, agent=None, lease=30.0, limit=1):
+        """原子领取 pending 任务：BEGIN IMMEDIATE 下按创建顺序取，标记 worker 与租约。
+
+        同一任务不会被两个 worker 同时领到；attempts 在领取时 +1，超过
+        max_attempts 的不再领取。返回领到的任务列表（含 payload / checkpoint）。
+        """
+        t0 = time.perf_counter()
+        err = None
+        try:
+            self._check(identity, "agent_tasks", "update")
+            if not isinstance(worker, str) or not _TASK_ID.match(worker):
+                raise ValidationError("worker 需为 1-64 位字母数字或 _-")
+            if isinstance(lease, bool) or not isinstance(lease, (int, float)) or not 1 <= lease <= 3600:
+                raise ValidationError("lease 需为 1-3600 秒")
+            if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
+                raise ValidationError("limit 需为 1-50 的整数")
+            if agent is not None and (not isinstance(agent, str) or not _TASK_ID.match(agent)):
+                raise ValidationError("agent 不合法")
+            now = time.time()
+            claimed = []
+            with self.pool.acquire() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    sql = ("SELECT * FROM agent_tasks WHERE tenant_id=? AND status='pending' "
+                           "AND attempts < max_attempts AND (leased_until IS NULL OR leased_until<=?)")
+                    params = [identity.tenant, now]
+                    if agent is not None:
+                        sql += " AND agent=?"
+                        params.append(agent)
+                    sql += " ORDER BY created_at, id LIMIT ?"
+                    params.append(limit)
+                    rows = conn.execute(sql, params).fetchall()
+                    for row in rows:
+                        conn.execute(
+                            "UPDATE agent_tasks SET status='running', worker=?, leased_until=?, "
+                            "attempts=attempts+1, updated_at=? WHERE id=? AND tenant_id=? "
+                            "AND status='pending'",
+                            (worker, now + lease, now, row["id"], identity.tenant),
+                        )
+                        if conn.execute("SELECT changes()").fetchone()[0] != 1:
+                            raise ConflictError("任务被其他 worker 抢先领取：%s" % row["id"])
+                        item = dict(row)
+                        item["status"] = "running"
+                        item["worker"] = worker
+                        item["attempts"] = row["attempts"] + 1
+                        item["payload"] = json.loads(row["payload"]) if row["payload"] else None
+                        item["checkpoint"] = json.loads(row["checkpoint"]) if row["checkpoint"] else None
+                        claimed.append(item)
+                    conn.execute("COMMIT")
+                except Exception:
+                    if conn.in_transaction:
+                        conn.execute("ROLLBACK")
+                    raise
+            return {"claimed": claimed, "count": len(claimed)}
+        except GatewayError as exc:
+            err = exc
+            raise
+        finally:
+            self._audit(identity, "claim", "agent_tasks", err is None,
+                        None if err is None else str(err),
+                        (time.perf_counter() - t0) * 1000)
+
+    def renew_lease(self, identity, task_id, worker, lease=30.0):
+        """持 worker 令牌续租；租约已到期或非本人持有则 409，防止脑裂后续跑。"""
+        t0 = time.perf_counter()
+        err = None
+        try:
+            self._check(identity, "agent_tasks", "update")
+            if isinstance(lease, bool) or not isinstance(lease, (int, float)) or not 1 <= lease <= 3600:
+                raise ValidationError("lease 需为 1-3600 秒")
+            if not isinstance(worker, str) or not _TASK_ID.match(worker):
+                raise ValidationError("worker 不合法")
+            now = time.time()
+            with self.pool.acquire() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    row = self._task_row(conn, identity, task_id)
+                    if row["status"] != "running":
+                        raise ConflictError("只有 running 的任务能续租，当前是 %s" % row["status"])
+                    if row["worker"] != worker:
+                        raise ConflictError("任务不属于该 worker")
+                    if row["leased_until"] is None or row["leased_until"] < now:
+                        raise ConflictError("租约已到期，不能续租")
+                    until = now + lease
+                    conn.execute(
+                        "UPDATE agent_tasks SET leased_until=?, updated_at=? WHERE id=? AND tenant_id=?",
+                        (until, now, task_id, identity.tenant),
+                    )
+                    conn.execute("COMMIT")
+                except Exception:
+                    if conn.in_transaction:
+                        conn.execute("ROLLBACK")
+                    raise
+            return {"id": task_id, "leased_until": until}
+        except GatewayError as exc:
+            err = exc
+            raise
+        finally:
+            self._audit(identity, "renew", "agent_tasks", err is None,
+                        None if err is None else str(err),
+                        (time.perf_counter() - t0) * 1000)
+
+    def save_checkpoint(self, identity, task_id, checkpoint, worker=None):
+        """把长任务的中间进度落到库里；下次领取时原样带回，不丢已完成步骤。"""
+        t0 = time.perf_counter()
+        err = None
+        try:
+            self._check(identity, "agent_tasks", "update")
+            if checkpoint is not None and not isinstance(checkpoint, dict):
+                raise ValidationError("checkpoint 需为 dict")
+            raw = json.dumps(checkpoint, ensure_ascii=False) if checkpoint is not None else None
+            if raw and len(raw) > 64 * 1024:
+                raise ValidationError("checkpoint 超过 64KB")
+            now = time.time()
+            with self.pool.acquire() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    row = self._task_row(conn, identity, task_id)
+                    if row["status"] != "running":
+                        raise ConflictError("只有 running 的任务能存进度，当前是 %s" % row["status"])
+                    if worker is not None and row["worker"] != worker:
+                        raise ConflictError("任务不属于该 worker")
+                    if worker is not None and (row["leased_until"] is None or row["leased_until"] < now):
+                        raise ConflictError("租约已到期，不能写进度")
+                    conn.execute(
+                        "UPDATE agent_tasks SET checkpoint=?, updated_at=? WHERE id=? AND tenant_id=?",
+                        (raw, now, task_id, identity.tenant),
+                    )
+                    conn.execute("COMMIT")
+                except Exception:
+                    if conn.in_transaction:
+                        conn.execute("ROLLBACK")
+                    raise
+            return {"id": task_id, "checkpoint": checkpoint}
+        except GatewayError as exc:
+            err = exc
+            raise
+        finally:
+            self._audit(identity, "checkpoint", "agent_tasks", err is None,
+                        None if err is None else str(err),
+                        (time.perf_counter() - t0) * 1000)
+
+    def fail_task(self, identity, task_id, error="", worker=None):
+        """失败回队：attempts 未到上限回 pending 保留 checkpoint；到上限转 failed。"""
+        t0 = time.perf_counter()
+        err = None
+        try:
+            self._check(identity, "agent_tasks", "update")
+            if not isinstance(error, str):
+                raise ValidationError("error 需为字符串")
+            now = time.time()
+            with self.pool.acquire() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    row = self._task_row(conn, identity, task_id)
+                    if row["status"] != "running":
+                        raise ConflictError("只有 running 的任务能失败，当前是 %s" % row["status"])
+                    if worker is not None and row["worker"] != worker:
+                        raise ConflictError("任务不属于该 worker")
+                    exhausted = row["attempts"] >= row["max_attempts"]
+                    conn.execute(
+                        "UPDATE agent_tasks SET status=?, worker=NULL, leased_until=NULL, "
+                        "last_error=?, updated_at=? WHERE id=? AND tenant_id=?",
+                        ("failed" if exhausted else "pending", error[:500], now, task_id, identity.tenant),
+                    )
+                    conn.execute("COMMIT")
+                except Exception:
+                    if conn.in_transaction:
+                        conn.execute("ROLLBACK")
+                    raise
+            return {"id": task_id, "status": "failed" if exhausted else "pending",
+                    "attempts": row["attempts"], "max_attempts": row["max_attempts"],
+                    "checkpoint": json.loads(row["checkpoint"]) if row["checkpoint"] else None}
+        except GatewayError as exc:
+            err = exc
+            raise
+        finally:
+            self._audit(identity, "fail", "agent_tasks", err is None,
+                        None if err is None else str(err),
+                        (time.perf_counter() - t0) * 1000)
+
+    def expire_leases(self, identity):
+        """扫描本租户租约过期的 running 任务，回收为 pending（保留 checkpoint）。"""
+        t0 = time.perf_counter()
+        err = None
+        try:
+            self._check(identity, "agent_tasks", "update")
+            now = time.time()
+            with self.pool.acquire() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    rows = conn.execute(
+                        "SELECT id, attempts, max_attempts FROM agent_tasks WHERE tenant_id=? "
+                        "AND status='running' AND leased_until IS NOT NULL AND leased_until<?",
+                        (identity.tenant, now),
+                    ).fetchall()
+                    ids = []
+                    for row in rows:
+                        status = "failed" if row["attempts"] >= row["max_attempts"] else "pending"
+                        conn.execute(
+                            "UPDATE agent_tasks SET status=?, worker=NULL, leased_until=NULL, "
+                            "last_error=?, updated_at=? WHERE id=? AND tenant_id=?",
+                            (status, "租约到期回收", now, row["id"], identity.tenant),
+                        )
+                        ids.append({"id": row["id"], "status": status})
+                    conn.execute("COMMIT")
+                except Exception:
+                    if conn.in_transaction:
+                        conn.execute("ROLLBACK")
+                    raise
+            return {"expired": ids, "count": len(ids)}
+        except GatewayError as exc:
+            err = exc
+            raise
+        finally:
+            self._audit(identity, "expire", "agent_tasks", err is None,
+                        None if err is None else str(err),
+                        (time.perf_counter() - t0) * 1000)
+
+    def list_tasks(self, identity, status=None, agent=None, limit=100):
+        """按租户列任务，供管理台展示队列；状态与 agent 过滤都在 SQL 里拼。"""
+        t0 = time.perf_counter()
+        err = None
+        try:
+            self._check(identity, "agent_tasks", "select")
+            if status is not None and status not in TASK_STATUSES:
+                raise ValidationError("未知状态：%s" % status)
+            if agent is not None and (not isinstance(agent, str) or not _TASK_ID.match(agent)):
+                raise ValidationError("agent 不合法")
+            if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 500:
+                raise ValidationError("limit 需为 1-500")
+            sql = "SELECT * FROM agent_tasks WHERE tenant_id=?"
+            params = [identity.tenant]
+            if status is not None:
+                sql += " AND status=?"
+                params.append(status)
+            if agent is not None:
+                sql += " AND agent=?"
+                params.append(agent)
+            sql += " ORDER BY created_at, id LIMIT ?"
+            params.append(limit)
+            with self.pool.acquire() as conn:
+                rows = [dict(r) for r in conn.execute(sql, params).fetchall()]
+            for row in rows:
+                for k in ("payload", "result", "checkpoint"):
+                    row[k] = json.loads(row[k]) if row[k] else None
+            return {"tasks": rows, "count": len(rows)}
+        except GatewayError as exc:
+            err = exc
+            raise
+        finally:
+            self._audit(identity, "list", "agent_tasks", err is None,
                         None if err is None else str(err),
                         (time.perf_counter() - t0) * 1000)
 
