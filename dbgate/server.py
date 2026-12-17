@@ -2,14 +2,26 @@
 """dbgate HTTP 服务：统一入口，Bearer 令牌认证；X-Branch 请求头切到指定分支。"""
 import argparse
 import json
+import os
 import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from diagnose import slow_report
 from gateway import (AuthError, ForbiddenError, Gateway, GatewayError, NotFoundError,
                      ValidationError)
 
 MAX_BODY = 64 * 1024
+COUNT_TABLES = ("tenants", "tokens", "app_items", "agent_tasks", "agent_memory",
+                "audit_log", "schema_migrations")
+
+
+def table_counts(gw):
+    out = {}
+    with gw.pool.acquire() as conn:
+        for t in COUNT_TABLES:
+            out[t] = conn.execute("SELECT COUNT(*) FROM %s" % t).fetchone()[0]
+    return out
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -23,6 +35,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_html(self, code, text):
+        body = text.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
@@ -55,7 +76,68 @@ class Handler(BaseHTTPRequestHandler):
             gw = self.server.gw
             if method == "GET" and parts == ["health"]:
                 return self._send(200, {"status": "ok", "pool": gw.pool.stats, "version": "1.0"})
+            # 管理页是静态页面，不鉴权；页面里的所有数据接口都要 admin Bearer 令牌
+            if method == "GET" and parts == ["admin"]:
+                page = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web.html")
+                with open(page, encoding="utf-8") as f:
+                    return self._send_html(200, f.read())
             ident = self._identity()
+            if len(parts) >= 2 and parts[0] == "v1" and parts[1] == "admin":
+                if ident.role != "admin":
+                    raise ForbiddenError("只有 admin 能用管理接口")
+                if method == "GET" and parts == ["v1", "admin", "overview"]:
+                    return self._send(200, {"status": "ok", "pool": gw.pool.stats,
+                                            "tables": table_counts(gw),
+                                            "branches": gw.list_branches()})
+                if method == "GET" and parts == ["v1", "admin", "tenants"]:
+                    rows = gw.query(ident, "tenants", "select", limit=100, order_by="id")
+                    tokens = gw.query(ident, "tokens", "select", limit=500, order_by="created_at")
+                    by_tenant = {}
+                    for t in tokens:
+                        by_tenant[t["tenant_id"]] = by_tenant.get(t["tenant_id"], 0) + 1
+                    for r in rows:
+                        r["token_count"] = by_tenant.get(r["id"], 0)
+                    return self._send(200, {"tenants": rows})
+                if method == "POST" and parts == ["v1", "admin", "tokens"]:
+                    body = self._body()
+                    raw = gw.issue_token(body.get("tenant_id"), body.get("role", "app"))
+                    return self._send(201, {"token": raw, "tenant_id": body.get("tenant_id"),
+                                            "role": body.get("role", "app")})
+                if method == "POST" and parts == ["v1", "admin", "tokens", "revoke"]:
+                    body = self._body()
+                    if not body.get("token"):
+                        raise ValidationError("缺少 token")
+                    return self._send(200, {"revoked": gw.revoke_token(body["token"])})
+                if method == "GET" and parts == ["v1", "admin", "slow"]:
+                    try:
+                        threshold = float((qs.get("threshold") or [gw.slow_ms])[0])
+                    except ValueError:
+                        raise ValidationError("threshold 不是数字")
+                    return self._send(200, slow_report(gw, threshold))
+                if method == "GET" and parts == ["v1", "admin", "audit"]:
+                    try:
+                        limit = int((qs.get("limit") or [50])[0])
+                    except ValueError:
+                        raise ValidationError("limit 不是数字")
+                    rows = gw.query(ident, "audit_log", "select", limit=min(max(limit, 1), 500),
+                                    order_by="-id")
+                    return self._send(200, {"audit": rows})
+                if method == "POST" and parts == ["v1", "admin", "query"]:
+                    body = self._body()
+                    table = body.get("table")
+                    op = body.get("op", "select")
+                    where = body.get("where")
+                    values = body.get("values")
+                    lim = body.get("limit")
+                    if lim is not None:
+                        try:
+                            lim = int(lim)
+                        except (TypeError, ValueError):
+                            raise ValidationError("limit 不是数字")
+                    return self._send(200, {"rows": gw.query(ident, table, op, where=where,
+                                                             values=values, limit=lim,
+                                                             order_by=body.get("order_by"))})
+                raise NotFoundError("没有这个管理接口：%s %s" % (method, parsed.path))
             if parts and parts[0] == "v1":
                 if len(parts) >= 2 and parts[1] == "branches":
                     if ident.role != "admin":

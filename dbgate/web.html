@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dbgate · 数据网关管理台</title>
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--blue:#2563eb;--blue-soft:#eff6ff;--red:#dc2626;--green:#059669;--amber:#d97706}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+header{background:#111827;color:#fff;padding:18px 24px}
+header h1{margin:0;font-size:19px;letter-spacing:.5px}
+header p{margin:4px 0 0;color:#9ca3af;font-size:12px}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 24px 60px}
+.authbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:16px}
+.authbar input[type=password]{flex:1;min-width:280px}
+input,select,textarea,button{font:inherit;border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:#fff;color:var(--ink)}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--blue-soft);border-color:var(--blue)}
+textarea{width:100%;min-height:64px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+button{background:var(--blue);color:#fff;border-color:var(--blue);cursor:pointer;padding:8px 14px}
+button:hover{filter:brightness(.95)}
+button.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+button.danger{background:var(--red);border-color:var(--red)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card .n{font-size:22px;font-weight:700;color:var(--blue)}
+.card .l{font-size:12px;color:var(--muted)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+nav button{background:#fff;color:var(--ink);border-color:var(--line)}
+nav button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.panel{display:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.panel.on{display:block}
+.panel h2{margin:0 0 12px;font-size:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.row>label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:130px}
+.row>label.grow{flex:1;min-width:220px}
+.row button{height:38px}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-word}
+th{background:#f9fafb;color:var(--muted);font-weight:600}
+pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;overflow:auto;max-height:320px;font-size:12px}
+.msg{margin:10px 0;padding:9px 12px;border-radius:7px;display:none;font-size:13px}
+.msg.ok{display:block;background:#ecfdf5;color:var(--green);border:1px solid #a7f3d0}
+.msg.err{display:block;background:#fef2f2;color:var(--red);border:1px solid #fecaca}
+.msg.info{display:block;background:var(--blue-soft);color:var(--blue);border:1px solid #bfdbfe}
+.tag{display:inline-block;padding:1px 7px;border-radius:10px;background:var(--blue-soft);color:var(--blue);font-size:11px}
+small{color:var(--muted)}
+</style>
+</head>
+<body>
+<header><h1>dbgate · 数据网关管理台</h1><p>令牌认证 · 三角色权限 · 租户隔离 · 连接池 · 任务状态与记忆 · 数据库分支 · 迁移 / 备份 / 诊断</p></header>
+<div class="wrap">
+  <div class="authbar">
+    <label>管理员令牌 <input type="password" id="token" placeholder="dbg_...（在下方「租户与令牌」签发，或用初始化令牌）"></label>
+    <label>分支 <select id="branch"><option value="">main（主库）</option></select></label>
+    <button id="btnVerify">验证并加载概览</button>
+    <span id="authState"><small>页面本身不存令牌；刷新后需重新输入</small></span>
+  </div>
+  <div id="msg" class="msg"></div>
+  <div class="cards" id="cards"></div>
+
+  <nav>
+    <button class="on" data-p="p-overview">概览</button>
+    <button data-p="p-tenant">租户与令牌</button>
+    <button data-p="p-query">数据查询</button>
+    <button data-p="p-agent">任务与记忆</button>
+    <button data-p="p-branch">数据库分支</button>
+    <button data-p="p-ops">慢操作与审计</button>
+  </nav>
+
+  <section class="panel on" id="p-overview">
+    <h2>平台概览</h2>
+    <p><small>所有数字都来自真实 API；连接池与分支状态可即时复查。</small></p>
+    <div class="row"><button id="btnOverview">刷新概览</button></div>
+    <div id="overview"></div>
+  </section>
+
+  <section class="panel" id="p-tenant">
+    <h2>租户与令牌</h2>
+    <p><small>令牌只存 SHA-256，明文只在签发时显示一次；吊销后立刻失效。</small></p>
+    <div class="row">
+      <label>列出租户 <button id="btnTenants">加载</button></label>
+    </div>
+    <div id="tenants"></div>
+    <h3>签发令牌</h3>
+    <div class="row">
+      <label>租户 ID <input id="issueTenant" placeholder="acme"></label>
+      <label>角色 <select id="issueRole"><option>app</option><option>agent</option><option>admin</option></select></label>
+      <button id="btnIssue">签发</button>
+    </div>
+    <pre id="newToken">（签发后显示在这里）</pre>
+    <h3>吊销令牌</h3>
+    <div class="row">
+      <label class="grow">令牌 <input id="revokeToken" placeholder="dbg_..."></label>
+      <button class="danger" id="btnRevoke">吊销</button>
+    </div>
+  </section>
+
+  <section class="panel" id="p-query">
+    <h2>数据查询（按当前角色与租户过滤）</h2>
+    <div class="row">
+      <label>表 <select id="qTable"><option>app_items</option><option>agent_tasks</option><option>agent_memory</option><option>audit_log</option><option>tenants</option><option>tokens</option></select></label>
+      <label>操作 <select id="qOp"><option>select</option><option>insert</option><option>update</option><option>delete</option></select></label>
+      <label>条数 <input id="qLimit" value="50" type="number" min="1" max="500"></label>
+      <button id="btnQuery">执行</button>
+    </div>
+    <div class="row">
+      <label class="grow">where（JSON 对象，可空） <textarea id="qWhere">{}</textarea></label>
+      <label class="grow">values（JSON 对象，insert/update 用） <textarea id="qValues">{}</textarea></label>
+    </div>
+    <pre id="queryOut">（结果）</pre>
+  </section>
+
+  <section class="panel" id="p-agent">
+    <h2>任务状态与记忆</h2>
+    <div class="row">
+      <label>agent <input id="aAgent" value="qa_bot"></label>
+      <label>task_id（可空） <input id="aTaskId" placeholder="task_001"></label>
+      <button id="btnCreateTask">建任务</button>
+    </div>
+    <div class="row">
+      <label class="grow">payload（JSON） <textarea id="aPayload">{"q":"阈值为什么调到0.92"}</textarea></label>
+    </div>
+    <div class="row">
+      <label>任务 ID <input id="aOpId" placeholder="task_001"></label>
+      <label>状态 <select id="aStatus"><option>running</option><option>done</option><option>failed</option></select></label>
+      <button id="btnStatus">改状态</button>
+      <button id="btnGetTask">查任务</button>
+    </div>
+    <div class="row">
+      <label class="grow">完成结果 result（JSON） <textarea id="aResult">{"answer":"0.92"}</textarea></label>
+      <label class="grow">同时写入记忆 memory（JSON） <textarea id="aMemory">{"last_q":"阈值"}</textarea></label>
+      <button id="btnFinish">完成并写记忆</button>
+    </div>
+    <h3>记忆读写</h3>
+    <div class="row">
+      <label>key <input id="mKey" value="last_q"></label>
+      <label class="grow">value（JSON） <input id="mValue" value="&quot;阈值&quot;"></label>
+      <label>TTL 秒（可空） <input id="mTtl" placeholder="60"></label>
+      <button id="btnMemPut">写入</button>
+      <button class="ghost" id="btnMemGet">读取</button>
+    </div>
+    <pre id="agentOut">（结果）</pre>
+  </section>
+
+  <section class="panel" id="p-branch">
+    <h2>数据库分支</h2>
+    <p><small>分支是主库的在线备份副本，写入互不影响；删除时会清掉 -wal/-shm。</small></p>
+    <div class="row">
+      <label>分支名 <input id="bName" placeholder="exp1"></label>
+      <label>来源 <input id="bSource" value="main"></label>
+      <button id="btnBranchCreate">创建</button>
+      <button id="btnBranchList">列出</button>
+    </div>
+    <div id="branches"></div>
+    <div class="row"><label>要删除的分支 <input id="bDrop" placeholder="exp1"></label><button class="danger" id="btnBranchDrop">删除</button></div>
+  </section>
+
+  <section class="panel" id="p-ops">
+    <h2>慢操作与审计</h2>
+    <div class="row">
+      <label>阈值 ms <input id="sThreshold" value="0" type="number" min="0"></label>
+      <button id="btnSlow">加载慢操作报告</button>
+      <label>审计条数 <input id="sLimit" value="50" type="number" min="1" max="500"></label>
+      <button id="btnAudit">加载审计</button>
+    </div>
+    <div id="slowOut"></div>
+    <div id="auditOut"></div>
+  </section>
+</div>
+<script>
+var $=function(id){return document.getElementById(id)};
+function show(t,type){var m=$('msg');m.className='msg '+(type||'info');m.textContent=t}
+function token(){return $('token').value.trim()}
+function branch(){return $('branch').value}
+async function api(path,opt){
+  opt=opt||{};
+  opt.headers=opt.headers||{};
+  opt.headers['Authorization']='Bearer '+token();
+  if(branch()) opt.headers['X-Branch']=branch();
+  if(opt.body && typeof opt.body!=='string'){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(opt.body)}
+  var r=await fetch(path,opt), d=await r.json();
+  if(!r.ok) throw new Error((d.error||'error')+': '+(d.message||r.status));
+  return d;
+}
+function renderTable(el,rows){
+  if(!rows||!rows.length){el.innerHTML='<p><small>无数据</small></p>';return}
+  var keys=Object.keys(rows[0]);
+  var h='<table><thead><tr>'+keys.map(function(k){return '<th>'+esc(k)+'</th>'}).join('')+'</tr></thead><tbody>';
+  rows.forEach(function(r){h+='<tr>'+keys.map(function(k){return '<td>'+esc(JSON.stringify(r[k]))+'</td>'}).join('')+'</tr>'});
+  el.innerHTML=h+'</tbody></table>';
+}
+function esc(s){var d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML}
+function json(s){try{return JSON.parse(s||'{}')}catch(e){throw new Error('不是合法 JSON：'+e.message)}}
+function out(id,v){$(id).textContent=typeof v==='string'?v:JSON.stringify(v,null,2)}
+async function loadOverview(){
+  try{
+    var d=await api('/v1/admin/overview');
+    var h='';
+    for(var k in d.tables){h+='<div class="card"><div class="n">'+d.tables[k]+'</div><div class="l">'+esc(k)+'</div></div>'}
+    $('cards').innerHTML=h;
+    $('overview').innerHTML='<p>连接池 <span class="tag">'+esc(JSON.stringify(d.pool))+'</span></p><p>分支数 <span class="tag">'+d.branches.length+'</span></p>';
+    var sel=$('branch'), cur=sel.value;
+    sel.innerHTML='<option value="">main（主库）</option>'+d.branches.map(function(b){return '<option value="'+esc(b.name)+'">'+esc(b.name)+'</option>'}).join('');
+    sel.value=cur;
+    $('authState').innerHTML='<span class="tag">已认证</span>';
+    show('概览已加载','ok');
+  }catch(e){show(e.message,'err')}
+}
+$('btnVerify').onclick=function(){if(!token()){show('请先填管理员令牌','err');return}loadOverview()};
+$('btnOverview').onclick=loadOverview;
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){
+  document.querySelectorAll('nav button').forEach(function(x){x.classList.remove('on')});
+  document.querySelectorAll('.panel').forEach(function(x){x.classList.remove('on')});
+  b.classList.add('on');$(b.dataset.p).classList.add('on');
+}});
+$('btnTenants').onclick=async function(){try{var d=await api('/v1/admin/tenants');renderTable($('tenants'),d.tenants);show('租户已加载','ok')}catch(e){show(e.message,'err')}};
+$('btnIssue').onclick=async function(){try{var d=await api('/v1/admin/tokens',{method:'POST',body:{tenant_id:$('issueTenant').value.trim(),role:$('issueRole').value}});out('newToken',d.token);show('令牌已签发，明文只显示这一次','ok')}catch(e){show(e.message,'err')}};
+$('btnRevoke').onclick=async function(){try{var d=await api('/v1/admin/tokens/revoke',{method:'POST',body:{token:$('revokeToken').value.trim()}});show('已吊销 '+d.revoked+' 条','ok')}catch(e){show(e.message,'err')}};
+$('btnQuery').onclick=async function(){try{
+  var body={table:$('qTable').value,op:$('qOp').value,where:json($('qWhere').value),values:json($('qValues').value),limit:Number($('qLimit').value)};
+  if(body.op==='select') delete body.values;
+  var d=await api('/v1/admin/query',{method:'POST',body:body});out('queryOut',d.rows);show('返回 '+d.rows.length+' 行','ok');
+}catch(e){show(e.message,'err')}};
+$('btnCreateTask').onclick=async function(){try{
+  var body={agent:$('aAgent').value.trim(),payload:json($('aPayload').value),task_id:$('aTaskId').value.trim()||undefined};
+  out('agentOut',await api('/v1/tasks',{method:'POST',body:body}));show('任务已创建','ok');
+}catch(e){show(e.message,'err')}};
+$('btnStatus').onclick=async function(){try{out('agentOut',await api('/v1/tasks/'+encodeURIComponent($('aOpId').value.trim())+'/status',{method:'POST',body:{status:$('aStatus').value}}));show('状态已更新','ok')}catch(e){show(e.message,'err')}};
+$('btnGetTask').onclick=async function(){try{out('agentOut',await api('/v1/tasks/'+encodeURIComponent($('aOpId').value.trim())));show('任务已加载','ok')}catch(e){show(e.message,'err')}};
+$('btnFinish').onclick=async function(){try{
+  var body={result:json($('aResult').value),memory:json($('aMemory').value)};
+  out('agentOut',await api('/v1/tasks/'+encodeURIComponent($('aOpId').value.trim())+'/finish',{method:'POST',body:body}));show('任务完成，结果与记忆同一事务写入','ok');
+}catch(e){show(e.message,'err')}};
+$('btnMemPut').onclick=async function(){try{
+  var q='?agent='+encodeURIComponent($('aAgent').value.trim()), v=json($('mValue').value), ttl=$('mTtl').value.trim();
+  if(ttl) v={value:v,ttl:Number(ttl)};else v={value:v};
+  out('agentOut',await api('/v1/memory/'+encodeURIComponent($('mKey').value.trim())+q,{method:'PUT',body:v}));show('记忆已写入','ok');
+}catch(e){show(e.message,'err')}};
+$('btnMemGet').onclick=async function(){try{
+  var q='?agent='+encodeURIComponent($('aAgent').value.trim());
+  out('agentOut',await api('/v1/memory/'+encodeURIComponent($('mKey').value.trim())+q));show('记忆已读取','ok');
+}catch(e){show(e.message,'err')}};
+$('btnBranchList').onclick=async function(){try{var d=await api('/v1/branches');renderTable($('branches'),d.branches);show('分支已加载','ok')}catch(e){show(e.message,'err')}};
+$('btnBranchCreate').onclick=async function(){try{var d=await api('/v1/branches',{method:'POST',body:{name:$('bName').value.trim(),source:$('bSource').value.trim()||'main'}});show('分支 '+d.name+' 已创建','ok');$('btnBranchList').click();loadOverview()}catch(e){show(e.message,'err')}};
+$('btnBranchDrop').onclick=async function(){try{var d=await api('/v1/branches/'+encodeURIComponent($('bDrop').value.trim()),{method:'DELETE'});show('分支 '+d.dropped+' 已删除','ok');$('btnBranchList').click();loadOverview()}catch(e){show(e.message,'err')}};
+$('btnSlow').onclick=async function(){try{
+  var d=await api('/v1/admin/slow?threshold='+encodeURIComponent($('sThreshold').value));
+  $('slowOut').innerHTML='<p>阈值 <span class="tag">'+d.threshold_ms+'ms</span>　拒绝次数 <span class="tag">'+d.denied+'</span></p>';
+  renderTable($('slowOut'),d.groups);show('慢操作报告已加载','ok');
+}catch(e){show(e.message,'err')}};
+$('btnAudit').onclick=async function(){try{var d=await api('/v1/admin/audit?limit='+encodeURIComponent($('sLimit').value));renderTable($('auditOut'),d.audit);show('审计已加载','ok')}catch(e){show(e.message,'err')}};
+</script>
+</body>
+</html>

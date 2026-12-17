@@ -18,8 +18,9 @@
 | `migrate.py` | 顺序执行 SQL 迁移，记录 SHA-256 校验和；已应用的跳过，文件被改过报错；失败整份回滚 |
 | `backup.py` | 在线备份（`sqlite3.Connection.backup`）+ SHA-256 清单 + 完整性校验 + 行数核对；恢复前先验哈希 |
 | `diagnose.py` | 慢操作汇总（按 op/表 的 count/avg/max）、`EXPLAIN QUERY PLAN`、索引前后基准 |
-| `server.py` | HTTP 服务：Bearer 令牌，`X-Branch` 请求头切分支，统一 JSON 错误码 |
-| `test_dbgate.py` | 20 条 unittest，离线、不联网 |
+| `server.py` | HTTP 服务：Bearer 令牌，`X-Branch` 请求头切分支，统一 JSON 错误码；管理 API |
+| `web.html` | 零依赖单页管理台：令牌、租户、通用查询、任务/记忆、分支、慢操作与审计 |
+| `test_dbgate.py` | 24 条 unittest，离线、不联网 |
 
 ## 权限矩阵
 
@@ -59,14 +60,29 @@
 | GET / PUT / DELETE | `/v1/memory/<key>?agent=<名>` | 读 / 写（可带 ttl）/ 删记忆 |
 | GET / POST / DELETE | `/v1/branches`（admin） | 列出 / 创建 / 删除分支 |
 
+管理接口（都要 admin 令牌，非 admin 返回 403）：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/admin` | 管理台静态页（页面本身不鉴权，数据接口鉴权） |
+| GET | `/v1/admin/overview` | 连接池状态、各表行数、分支列表 |
+| GET | `/v1/admin/tenants` | 租户列表 + 每租户令牌数 |
+| POST | `/v1/admin/tokens` | 签发令牌 `{tenant_id, role}`，明文只返回一次 |
+| POST | `/v1/admin/tokens/revoke` | 吊销令牌 `{token}` |
+| POST | `/v1/admin/query` | 通用查询 `{table, op, where, values, limit}` |
+| GET | `/v1/admin/slow?threshold=` | 慢操作报告 |
+| GET | `/v1/admin/audit?limit=` | 最近审计日志 |
+
 任何 `/v1/*` 请求带 `X-Branch: <name>` 就路由到该分支库；请求体上限 64KB（413）。
+
+`web.html` 是零依赖单页管理台：输入管理员令牌后可在页面上完成租户/令牌管理、通用查询、任务状态与记忆读写、分支创建/切换/删除、慢操作与审计查看，六个分区都用同一套接口，刷新后令牌不保留。页面在浏览器直接打开 `http://127.0.0.1:8770/admin`。
 
 ## 运行
 
 ```bash
 cd dbgate
 python server.py --db dbgate_data/gateway.db --init-demo   # 建 acme / globex 与演示令牌（只打印一次）
-python -m unittest discover -s . -p "test_*.py" -v          # 20 条单测
+python -m unittest discover -s . -p "test_*.py" -v          # 24 条单测
 python diagnose.py --bench                                 # 索引前后对照
 python backup.py backup dbgate_data/gateway.db dbgate_data/backups
 python backup.py restore dbgate_data/gateway.db dbgate_data/backups/<快照>.db
@@ -74,7 +90,7 @@ python backup.py restore dbgate_data/gateway.db dbgate_data/backups/<快照>.db
 
 ## 实测（2026-12-17，本机 Python 3.14 / SQLite 3.50.4）
 
-- 单测：20 条全过，3.8 秒。
+- 单测：24 条全过，6.0 秒（新增管理台 4 条：页面、令牌签发/吊销、通用查询、诊断接口）。
 - 并发：连接池 4 条，8 线程各写 40 条共 320 条全部成功，结束后 `in_use=0`。
 - 索引：2 万行、200 次等值查询，建索引前 `SCAN app_items`，建 `(tenant_id, title)` 索引后
   `SEARCH ... USING COVERING INDEX`；中位 1.4055ms → 0.1572ms，P95 1.8087ms → 0.2335ms。
