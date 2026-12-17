@@ -60,6 +60,8 @@ def load_cfg():
     cfg["api_key"] = os.environ.get("RAG_API_KEY") or os.environ.get("OPENAI_API_KEY") or cfg["api_key"]
     cfg["base_url"] = os.environ.get("RAG_BASE_URL") or cfg["base_url"]
     cfg["model"] = os.environ.get("RAG_MODEL") or cfg["model"]
+    if os.environ.get("RAG_DISABLE_LLM"):
+        cfg["api_key"] = ""          # 离线演示/测试开关：强制走抽取式
     return cfg
 
 
@@ -109,6 +111,72 @@ def call_llm(question, context):
         except Exception as e:  # 网络问题也退化成抽取式，不让 demo 直接挂
             print("[模型调用失败，退回抽取式] %s\n" % e)
             return None
+
+
+def call_llm_stream(question, context):
+    """流式调用 OpenAI 兼容 /chat/completions（stream=true），逐段 yield 文本增量。
+
+    - 未配置 key：立即结束（调用方退回抽取式）；
+    - 首段内容输出前遇到 429：等待后重试，最多 3 次；其它错误（含中途断流）结束；
+    - 解析 SSE 的 `data: {...}` 行，只取 choices[0].delta.content，遇 [DONE] 结束。
+    只用标准库 urllib，与 call_llm 共用 load_cfg 的配置来源。
+    """
+    cfg = load_cfg()
+    key = cfg["api_key"]
+    if not key:
+        return
+    base = cfg["base_url"].rstrip("/")
+    payload = {
+        "model": cfg["model"],
+        "temperature": 0.1,
+        "stream": True,
+        "messages": [
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": "资料：\n%s\n\n问题：%s" % (context, question)},
+        ],
+    }
+    body = json.dumps(payload).encode("utf-8")
+    for attempt in range(3):
+        emitted = False
+        try:
+            req = urllib.request.Request(
+                base + "/chat/completions",
+                data=body,
+                headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=60) as r:
+                for raw in r:
+                    line = raw.decode("utf-8", "ignore").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        return
+                    try:
+                        obj = json.loads(data)
+                    except ValueError:
+                        continue
+                    choices = obj.get("choices") or []
+                    if not choices:
+                        continue
+                    piece = (choices[0].get("delta") or {}).get("content")
+                    if piece:
+                        emitted = True
+                        yield piece
+                return
+        except urllib.error.HTTPError as e:
+            code = e.code
+            try:
+                e.close()
+            except Exception:
+                pass
+            if code == 429 and attempt < 2 and not emitted:
+                time.sleep(3 * (attempt + 1))
+                continue
+            return
+        except Exception:
+            return
 
 
 def answer(question, k=TOP_K, show_scores=True):

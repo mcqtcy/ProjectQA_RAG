@@ -26,3 +26,7 @@ jobs:
       - name: Agent 护栏与异常兜底单测（unittest，无外部依赖、不联网）
         working-directory: src/agent
         run: python -m unittest test_agent_guard.py -v
+
+      - name: 流式问答接口单测（unittest，本地假上游 SSE，不联网）
+        working-directory: src
+        run: python -m unittest test_stream.py -v
