@@ -312,7 +312,7 @@ python doc_lint.py --selftest          # 用内置坏样例验证每条规则能
 
 ## 目录
 
-根目录只保留 `启动.bat` 与本文；源码、语料、评测、文档统一放在 `src/`。以下内容均位于 `src/` 内：
+根目录保留 `启动.bat`、本文与 `dbgate/`；源码、语料、评测、文档统一放在 `src/`。以下内容均位于 `src/` 内（`dbgate/` 单独在根目录）：
 
 ```
 build_index.py    建索引
@@ -377,3 +377,18 @@ bash ops/stop.sh           # 停止
 
 - 指标只统计本进程，重启清零、不落库；没有分布式链路追踪，服务是单机单进程。
 - 日志轮转是脚本实现的简易版，不是 logrotate 的完整语义；没有做告警推送。
+
+## 数据网关 dbgate（2026-12-17 补充）
+
+给 Agent 补的一层数据访问入口，代码在根目录 `dbgate/`，纯标准库（`sqlite3` + `http.server`），详细说明见 `dbgate/README.md`。
+
+- **认证与权限**：令牌只存 SHA-256；`admin / app / agent` 三角色按表 + 操作判权限（`agent` 对业务表只读）；`update` / `delete` 必须带 `where`；表名、字段、`order_by` 过允许列表，非法输入返回 400。
+- **多租户隔离**：数据表强制拼 `tenant_id = 令牌租户`；`where` 里传别的租户 403，改/删别的租户的行影响 0 行。
+- **连接池**：固定 4 条连接，借出记 `in_use`、归还前回滚；8 线程各写 40 条共 320 条全部成功，结束后 `in_use=0`；池满等待超时报 503。
+- **任务状态与记忆**：状态机 `pending → running → done / failed`，跳步 409；`finish_task` 在同一事务里置 done + 写结果 + 写记忆，记忆不合法整套回滚；记忆按 `(租户, agent, key)` 唯一，重写 `version+1`，支持 TTL。
+- **数据库分支**：在线备份复制出分支库，写入互不影响，`X-Branch` 请求头切分支；分支名过正则，`main` 保留，删除时清理 `-wal/-shm`。
+- **迁移与备份恢复**：SQL 迁移按文件顺序执行并记录 SHA-256，已应用跳过、文件被改报错、失败整份回滚；`backup.py` 在线备份 + 清单（sha256 / 大小 / 完整性 / 各表行数），恢复前先验哈希与 `integrity_check`。
+- **诊断**：审计日志记录成功与拒绝（含耗时），`slow_report` 按 op/表 汇总；`diagnose.py --bench` 实测 2 万行 200 次查询，建 `(tenant_id, title)` 索引前 `SCAN`，之后 `SEARCH USING COVERING INDEX`，中位 1.4055ms → 0.1572ms，P95 1.8087ms → 0.2335ms。
+- **测试**：`dbgate/test_dbgate.py` 20 条 unittest（迁移 3、认证权限 5、任务记忆 3、连接池 2、备份恢复 1、分支 1、审计诊断 2、HTTP 3），离线 3.8 秒全过，已接入 CI。
+
+边界：实际跑的是 SQLite，没有 PostgreSQL / Supabase 环境；权限与隔离是自己写的服务层过滤，不是 PostgreSQL 的 RLS 策略；只做单机，不含分布式与多副本。
