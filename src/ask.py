@@ -18,6 +18,11 @@ import urllib.request
 
 from rag_core import load_index, search
 
+try:
+    import gateway as _gateway
+except Exception:  # 网关模块缺失时退回原有单模型路径
+    _gateway = None
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 INDEX = os.path.join(HERE, "index.json")
 
@@ -65,7 +70,14 @@ def load_cfg():
     return cfg
 
 
+def _use_gateway():
+    """配置了多 provider（或显式 RAG_USE_GATEWAY=1）时走网关；否则保持原单模型逻辑。"""
+    return _gateway is not None and _gateway.gateway_enabled()
+
+
 def call_llm(question, context):
+    if _use_gateway():
+        return _gateway.complete(question, context, system=SYSTEM)
     cfg = load_cfg()
     key = cfg["api_key"]
     if not key:
@@ -121,6 +133,9 @@ def call_llm_stream(question, context):
     - 解析 SSE 的 `data: {...}` 行，只取 choices[0].delta.content，遇 [DONE] 结束。
     只用标准库 urllib，与 call_llm 共用 load_cfg 的配置来源。
     """
+    if _use_gateway():
+        yield from _gateway.stream(question, context, system=SYSTEM)
+        return
     cfg = load_cfg()
     key = cfg["api_key"]
     if not key:
