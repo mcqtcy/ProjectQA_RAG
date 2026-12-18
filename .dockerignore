@@ -1,0 +1,13 @@
+.git
+.github
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+src/__pycache__
+src/agent/__pycache__
+src/agent/data
+src/llm_config.json
+dbgate
+ops
+*.log
