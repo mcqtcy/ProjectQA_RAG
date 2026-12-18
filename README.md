@@ -318,8 +318,13 @@ python doc_lint.py --selftest          # 用内置坏样例验证每条规则能
 build_index.py    建索引
 rag_core.py       切片、分词、打分、召回
 ask.py            问答入口（含 OpenAI 兼容调用与流式 call_llm_stream）
-web_ui.py         本地问答网页（标准库 http.server，含 /ask/stream SSE 接口）
+gateway.py        多模型调用网关：主备降级、429/5xx 重试、熔断、令牌桶限流、超时预算、JSONL Trace、Token/成本估算与指标
+trace_report.py   网关 Trace JSONL 聚合报表（CLI，亦供 /traces.json 与 /traces 使用）
+web_ui.py         本地问答网页（标准库 http.server，含 /ask/stream SSE、/metrics、/traces 接口）
 test_stream.py    流式接口单测：7 条，假上游 SSE 端到端（不联网）
+test_gateway.py   多模型网关单测：15 条，假上游与临时 Trace（不联网）
+test_trace_report.py Trace 聚合报表单测：2 条
+qa_kb/            测试知识库/缺陷检索 Demo：真实测试资产语料 + 10 题评测集（6 条单测）
 kb_admin.py       知识库管理页：上传、标签、权限、检索调试、使用统计
 doc_lint.py       Markdown 质检：8 条规则，可接 CI
 doc_parser.py     Word 文档解析：标准库读 docx 的 XML，输出结构化 JSON
@@ -354,7 +359,9 @@ docs/anythingllm_对比实测.md  AnythingLLM Desktop v1.21.0 对香蕉 6 份文
 |---|---|
 | `/health` | 探活：索引是否就绪 + 进程存活秒数 |
 | `/metrics` | Prometheus 文本格式：请求数、错误数、P50/P90/P95/P99 延迟、按路径与状态码分布 |
-| `/metrics.json` | 同上，JSON 版，给脚本读 |
+| `/metrics.json` | 同上，JSON 版，给脚本读；含 `llm_gateway` 指标与熔断器状态 |
+| `/traces.json` | 网关 Trace 聚合 JSON（调用数/成功率/重试/降级/限流/延迟/P95/按 provider/最近错误） |
+| `/traces` | 网关 Trace 看板 HTML（服务端渲染，无前端依赖） |
 
 `ops/` 目录：`start.sh`（后台启动并等 `/health` 通过）、`stop.sh`（TERM→KILL 释放端口）、`health_check.sh`（探活 + 错误率/P95，超阈值退出码 2）、`log_rotate.sh`（日志按 5MB 切分保留 5 份）、`rag-qa.service`（systemd 单元示例，`ProtectSystem=strict` 最小权限 + `Restart=on-failure` 5 秒自愈）。
 
@@ -370,7 +377,11 @@ bash ops/stop.sh           # 停止
 `.github/workflows/ci.yml` 每次 push 跑：
 
 1. `python rerun_all.py` —— 六步离线复跑（建索引→评测集自检→答案评测→出处核验→检索评测→文档质检）
-2. `python -m unittest test_agent_guard.py` —— Agent 护栏与异常兜底单测
+2. `python -m unittest test_agent_guard.py` —— Agent 护栏与异常兜底单测（11 条）
+3. `python -m unittest test_stream.py` —— 流式问答接口单测（本地假上游 SSE，7 条）
+4. `python -m unittest test_gateway.py test_trace_report.py` —— 网关单测 15 条 + Trace 报表 2 条（本地假上游 + 临时 Trace）
+5. `qa_kb/test_qa_kb.py` —— 测试知识库检索单测（6 条）+ 10 题评测 Recall@3/Top1/关键词命中
+6. `dbgate` 全部单测（31 条，SQLite，不联网）
 
 即"本地跑通了，CI 才可能绿"；CI 红了说明有人改了检索、评测或文档口径。
 
@@ -395,3 +406,49 @@ bash ops/stop.sh           # 停止
 - **测试**：`dbgate/test_dbgate.py` 31 条 unittest（迁移 3、认证权限 5、任务记忆 3、连接池 2、备份恢复 1、分支 1、审计诊断 2、HTTP 3、管理台 4、任务队列 7），离线 11.2 秒全过，已接入 CI。
 
 边界：实际跑的是 SQLite，没有 PostgreSQL / Supabase 环境；权限与隔离是自己写的服务层过滤，不是 PostgreSQL 的 RLS 策略；只做单机，不含分布式与多副本。
+
+## 多模型调用网关与容器化（2026-12-17 补充）
+
+`src/gateway.py` 给问答和流式接口补了一层轻量多模型网关，仍为纯标准库。`ask.call_llm` / `call_llm_stream` 在配置了 `providers` 或 `RAG_USE_GATEWAY=1` 时自动走网关；未配置时保持原单模型路径。
+
+- **多 provider 主备降级**：按 `providers` 顺序调用，单个 provider 429 / 5xx / 超时时按 `max_retries` 退避重试，仍失败自动切下一个，返回实际命中的 provider 与模型。
+- **熔断、限流、超时预算**：每个 provider 独立熔断器（连续失败达到 `RAG_GATEWAY_CB_THRESHOLD` 默认 5 次打开，冷却 `RAG_GATEWAY_CB_COOLDOWN` 默认 30s 后半开探测）；网关级令牌桶限流（`RAG_GATEWAY_RATE` 默认 20/s、`RAG_GATEWAY_BURST` 默认 40）；单次调用总超时预算 `RAG_GATEWAY_BUDGET` 默认 60s，每次尝试超时取单次超时与剩余预算的较小值；`get_gateway()` 按配置缓存实例使熔断/限流状态跨请求生效。
+- **配置来源**：`RAG_PROVIDERS_JSON`（JSON 数组，便于容器/CI 注入） > `llm_config.json` 的 `providers` 数组 > 旧单模型字段 `api_key/base_url/model`；`RAG_API_KEY/RAG_BASE_URL/RAG_MODEL` 仍覆盖第一个 provider。
+- **Trace**：每次调用生成 `trace_id`，向 `src/agent/data/gateway_trace.jsonl` 追加一条 JSONL，记录 `provider/model/kind(complete|stream)/ok/http_status/attempt/fallback_from/latency_ms/prompt_tokens_est/completion_tokens_est/total_tokens_est/cost_estimate/question_chars/answer_chars/error`（默认不进 git，可用 `RAG_GATEWAY_TRACE` 改路径）。
+- **Token 与成本估算**：不依赖 tiktoken，按中英文字符启发式估算 prompt/completion/total tokens，并按 provider 的可选单价字段估算成本；数值为估算值，用于趋势与对比而非账单。
+- **指标**：新增 `GatewayMetrics`，记录请求/成功/失败/重试/降级/熔断跳过/限流拒绝次数、token 合计、延迟 P50/P95/P99、按 provider 分布，并同时暴露到现有 `/metrics`（Prometheus 文本）与 `/metrics.json` 的 `llm_gateway` 字段（含 `circuits` 状态）。
+- **Trace 报表与看板**：`trace_report.py` 读取 JSONL Trace，按 provider 聚合调用数、成功率、平均/P95 延迟、token、成本与最近错误；CLI `python trace_report.py --json`，网页 `/traces.json` 与 `/traces` 直接复用。
+- **单测**：`test_gateway.py` 15 条 unittest，用本地假上游与临时 Trace 覆盖 token 估算、旧配置兼容/禁用、429 重试、5xx/超时降级、全失败、流式重试/降级、指标快照、熔断状态机/跳过 provider、令牌桶限流、超时预算、实例缓存与 `ask` 接入，不联网；`test_trace_report.py` 2 条；已接入 CI。
+- **容器化**：根目录新增 `Dockerfile` 与 `.dockerignore`，基于 `python:3.11-slim`，无需 pip 安装；默认 `RAG_HOST=0.0.0.0`，暴露 8765，带 `/health` HEALTHCHECK，以非 root 用户运行，构建期校验索引可加载。
+
+```bash
+# 本地跑网关相关单测
+cd src && python -m unittest test_gateway.py -v
+
+# 容器构建与启动（本机未安装 Docker，以下为交付用法；需将索引一并打进镜像）
+docker build -t projectqa-rag .
+docker run --rm -p 8765:8765 \
+  -e RAG_PROVIDERS_JSON='[{"name":"glm","base_url":"https://open.bigmodel.cn/api/paas/v4","model":"glm-4-flash","api_key":"..."}]' \
+  projectqa-rag
+# 或从宿主机挂载 llm_config.json：-v "$(pwd)/src/llm_config.json:/app/src/llm_config.json:ro"
+```
+
+边界：网关是单进程内存指标与本地 JSONL Trace，没有接入 OpenTelemetry/Prometheus 服务端、没有分布式链路追踪与分布式限流；Token/成本是按字符估算的近似值。
+
+## 测试知识库 / 缺陷检索 Demo（2026-12-18 补充）
+
+`src/qa_kb/` 面向“AI 优化测试知识库、用例库、缺陷库”这类使用场景，用项目真实测试资产建了一个小型可检索知识库（纯标准库，复用 `rag_core` 的切片与 TF-IDF+BM25 混合检索/重排）：
+
+- **语料（5 份真实文档）**：CourseHub 真实缺陷记录 D-2026-1217-01（选课冲突校验失效根因/修复/回归）、三层测试资产（JUnit 32 / 接口 13 / UI 9）、选课事务与并发设计、BananaVision 质检与 AI 辅助用例生成、网关韧性与可观测性。
+- **查询**：`python qa_kb.py --ask "选课时间冲突校验为什么失效？"` 返回 top3 切片、来源文件、小节标题与得分，并拼接抽取式回答。
+- **评测**：`questions.jsonl` 10 道问答题，检查 Recall@3、Top1 来源命中率、关键词命中率；实测 **10/10：Recall@3=1.00、Top1=1.00、KeywordHit=1.00**。
+- **单测**：`test_qa_kb.py` 6 条（索引构建、真实语料命中、未知问题空命中、评测集全过），已接入 CI。
+
+```bash
+cd src/qa_kb
+python qa_kb.py --build --eval
+python qa_kb.py --ask "并发选课怎么保证只有一个人成功？"
+python -m unittest test_qa_kb.py -v
+```
+
+边界：这是复用现有检索引擎的小知识库 Demo，不是生产级知识库平台；没有做文档增量更新、权限隔离与在线标注后台，评测集仅 10 题，数字只说明该小语料上的检索可用性。
