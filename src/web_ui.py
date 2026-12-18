@@ -24,6 +24,14 @@ from rag_core import load_index, search
 from ask import INDEX, TOP_K, build_context, call_llm, call_llm_stream
 from agent.run_log import record as record_run, read as read_runs, summary as summarize_runs
 from metrics import METRICS
+try:
+    import gateway as _gateway
+except Exception:
+    _gateway = None
+try:
+    import trace_report as _trace_report
+except Exception:
+    _trace_report = None
 
 PORT = 8765
 MAX_Q = 500                        # 问题长度上限，防止超长输入拖慢检索
@@ -368,6 +376,53 @@ def retrieve(idx, q, mode):
     return search(idx, q, TOP_K, mode), label, warning
 
 
+def render_traces_page(summary):
+    """极小 Trace 看板：服务端拼 HTML，避免引入前端依赖。"""
+    rows = []
+    for name, p in summary.get("by_provider", {}).items():
+        rows.append(
+            "<tr><td>%s</td><td>%d</td><td>%.2f%%</td><td>%.2f</td><td>%.2f</td>"
+            "<td>%d</td><td>%.6f</td><td>%s</td></tr>" % (
+                html.escape(name), p["requests"], p["success_rate_pct"], p["avg_latency_ms"],
+                p["p95_latency_ms"], p["prompt_tokens_est"] + p["completion_tokens_est"],
+                p["cost_estimate"], html.escape(p.get("last_error", "") or "-")))
+    if not rows:
+        rows.append('<tr><td colspan="8">暂无 Trace 记录（调用网关后自动写入 gateway_trace.jsonl）</td></tr>')
+    errors = []
+    for e in summary.get("recent_errors", []):
+        errors.append("<li>%s | %s | HTTP %s | %s</li>" % (
+            html.escape(str(e.get("ts") or "")), html.escape(str(e.get("provider") or "")),
+            html.escape(str(e.get("http_status") or "")), html.escape(str(e.get("error") or ""))))
+    err_html = "<ul>%s</ul>" % "".join(errors) if errors else "<p>暂无错误</p>"
+    lat = summary.get("latency_ms", {})
+    return """<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>Trace 看板 · ProjectQA_RAG</title>
+<style>body{font-family:'Microsoft YaHei',Arial,sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;color:#222}
+h1{font-size:20px;color:#1f3864}.cards{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}
+.card{border:1px solid #dfe3ea;border-radius:8px;padding:10px 14px;min-width:140px;background:#f8fafc}
+.card b{display:block;font-size:18px;color:#1f3864}table{width:100%%;border-collapse:collapse;font-size:13px}
+th,td{border:1px solid #dfe3ea;padding:6px 8px;text-align:left}th{background:#f1f4f9}
+a{color:#2e75b6}</style></head><body>
+<h1>网关 Trace 看板</h1><p>Trace 路径：%s · <a href="/traces.json">JSON</a> · <a href="/metrics">Prometheus</a> · <a href="/">返回问答</a></p>
+<div class="cards">
+<div class="card"><b>%d</b>总调用</div><div class="card"><b>%.2f%%</b>成功率</div>
+<div class="card"><b>%d</b>重试</div><div class="card"><b>%d</b>降级</div>
+<div class="card"><b>%d</b>限流拒绝</div><div class="card"><b>%d</b>Token 估算</div>
+<div class="card"><b>%.6f</b>成本估算</div><div class="card"><b>%.2f ms</b>P95 延迟</div>
+</div>
+<h2>按 Provider</h2>
+<table><tr><th>provider</th><th>调用</th><th>成功率</th><th>平均延迟ms</th><th>P95ms</th><th>token估算</th><th>成本估算</th><th>最近错误</th></tr>
+%s</table>
+<h2>最近错误</h2>%s
+<p style="color:#888;font-size:12px">Token/成本为按字符估算的近似值；延迟为毫秒。</p>
+</body></html>""" % (
+        html.escape(str(summary.get("path", ""))), summary.get("total", 0),
+        summary.get("success_rate_pct", 0.0), summary.get("retries", 0),
+        summary.get("fallbacks", 0), summary.get("rate_limited", 0),
+        summary.get("total_tokens_est_total", 0), summary.get("cost_estimate_total", 0.0),
+        lat.get("p95", 0.0), "".join(rows), err_html)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("[web] %s\n" % (fmt % args))
@@ -420,11 +475,35 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "application/json; charset=utf-8"
         elif path == "/metrics":
             # Prometheus 文本格式：不引入 prometheus_client，标准库直接拼
-            body = METRICS.prometheus().encode("utf-8")
+            text = METRICS.prometheus()
+            if _gateway is not None:
+                text += _gateway.metrics_prometheus()
+            body = text.encode("utf-8")
             ctype = "text/plain; version=0.0.4; charset=utf-8"
         elif path == "/metrics.json":
-            body = json.dumps(METRICS.snapshot(), ensure_ascii=False).encode("utf-8")
+            snap = METRICS.snapshot()
+            if _gateway is not None:
+                snap["llm_gateway"] = _gateway.metrics_snapshot()
+                try:
+                    snap["llm_gateway"]["circuits"] = _gateway.get_gateway().circuit_snapshot()
+                except Exception:
+                    pass
+            body = json.dumps(snap, ensure_ascii=False).encode("utf-8")
             ctype = "application/json; charset=utf-8"
+        elif path == "/traces.json":
+            if _trace_report is None:
+                body = json.dumps({"error": "trace_report 不可用"}, ensure_ascii=False).encode("utf-8")
+            else:
+                body = json.dumps(_trace_report.summarize_trace(), ensure_ascii=False).encode("utf-8")
+            ctype = "application/json; charset=utf-8"
+        elif path == "/traces":
+            if _trace_report is None:
+                body = "trace_report 不可用".encode("utf-8")
+                ctype = "text/plain; charset=utf-8"
+            else:
+                summary = _trace_report.summarize_trace()
+                body = render_traces_page(summary).encode("utf-8")
+                ctype = "text/html; charset=utf-8"
         else:
             body, ctype = b"not found", "text/plain; charset=utf-8"
             self.send_response(404)
@@ -609,8 +688,9 @@ if __name__ == "__main__":
     if not os.path.exists(INDEX):
         print("找不到索引，请先运行：python build_index.py")
         sys.exit(1)
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print("问答页已启动：http://127.0.0.1:%d" % PORT)
+    host = os.environ.get("RAG_HOST", "127.0.0.1")
+    srv = ThreadingHTTPServer((host, PORT), Handler)
+    print("问答页已启动：http://%s:%d" % (host, PORT))
     print("运行看板：http://127.0.0.1:%d/runs" % PORT)
     print("按 Ctrl+C 停止")
     try:
