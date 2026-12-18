@@ -246,6 +246,41 @@ python agent/agent.py --verbose "质检报告开头写的脚本定位思路是�
 
 `--verbose` 打印每一轮的工具调用轨迹。实测中发现 `glm-4-flash` 会在没查库时编出数字，光靠提示词压不住，于是加了一层确定性护栏：答案声称了数据库数字、工具轨迹里却没有对应调用，就打回补查。上面那条命令能看到第 2 轮拦截、第 3 轮补查拿到真实值 8——**用可验证的工具轨迹做硬校验，而不是靠 prompt 求它别幻觉**。
 
+### 多 Agent 协作（multi_agent.py，2026-12-18 补充）
+
+单 Agent 是「一个模型拿着两个工具自己决定」，多 Agent 把职责拆给五个角色，每个角色一次独立模型调用：
+
+```
+Planner（只拆子任务，输出 JSON）
+  ├─ doc_worker：只拿到 search_docs → 取证后交 ≤200 字材料
+  └─ db_worker ：只拿到 query_banana_db → 同上
+       ↓ 材料
+Synthesizer（只准用材料写答案） → Verifier（确定性 fact_guard + LLM 审稿）
+       ↑ 有问题打回重写 1 轮 ______________________________|
+```
+
+- **工具隔离**：Worker 只拿自己那一类工具的 schema，越权调用被拒；Planner JSON 不合法退回「两个都派」。
+- **交接可查**：每次 handoff（谁→谁、交了什么）落 `handoffs`，工具调用落 `trace`，整条链按 `mode=multi_agent` 落 `run_log.jsonl`。
+- **双闸审核**：确定性护栏查「答案里的数字必须在工具返回里出现过」；LLM 审稿只给 pass/revise + 问题清单；不过就重写 1 轮，仍不过则 `unresolved` 如实返回。
+- 实测（`glm-4-flash`，3 题）：A3 混合题 7 次模型调用 / 25.97s，两问都答到且数字对；A1 只派 doc（5→6 次调用），Verifier 打回 1 次重写通过；A8 拒答题未编造显卡品牌，也触发 1 次重写收口。17 条离线单测（注入假 LLM，不联网）。详见 [src/agent/MULTI_AGENT_实测.md](src/agent/MULTI_AGENT_实测.md)。
+
+```bash
+python agent/multi_agent.py --verbose "质检报告里为什么把面积阈值定到0.92，另外面积超过0.92的框有几张"
+```
+
+## 代码智能检索（code_search，2026-12-18 补充）
+
+零依赖的 Java 源码方法级检索：正则 + 花括号计数切出每个方法（含接口方法声明），带类注释、起止行和所属类字段表；中文 bigram + 英文 camelCase 拆分后做 BM25（类名/方法名加权），并把方法体内的 `recv.method(...)` 按字段类型解析成**跨文件调用边**。详见 [src/code_search/README.md](src/code_search/README.md)。
+
+```bash
+cd src/code_search
+python code_search.py build --root <CourseHub>/src/main/java --out index.json
+python code_search.py query "审批 状态机 并发" --top 3
+python code_search.py callees "EnrollApplyService.review"
+```
+
+实测（CourseHub 源码）：**71 个 Java 文件、78 个类/接口、564 个方法切片、290 条跨文件调用边**；`query "HMAC 签名 回调"` 头名 `IntegrationSigner.hmacSha256Hex`，`callees("EnrollApplyService.review")` 给出跨 3 个文件的 6 个被调方法。9 条离线单测（临时 Java 文件）。
+
 ## 知识库管理页
 
 `web_ui.py` 管"问"，`kb_admin.py` 管"库"：文档上传、分类标签、角色权限、检索调试、使用统计。
@@ -330,7 +365,9 @@ doc_lint.py       Markdown 质检：8 条规则，可接 CI
 doc_parser.py     Word 文档解析：标准库读 docx 的 XML，输出结构化 JSON
 paper_format.py   论文格式规则：在解析结构上跑七条可回查的格式规则
 agent/            工具调用型 Mini Agent（文档检索 + SQLite 两个只读工具）
+agent/multi_agent.py 多 Agent 协作：Planner + doc/db Worker + Synthesizer + Verifier（17 条单测）
 agent/run_log.py  运行埋点：写入 JSONL、聚合策略分布与 Agent 指标
+code_search/      代码智能检索：Java 方法级切片 + 跨文件调用边 + BM25 检索（9 条单测）
 vector_search.py  向量检索通道（embedding-3 + 余弦 KNN），评测未采用、网页可切换
 eval_rag.py       20 条评测与三种打分对比
 citation_check.py 答案出处核验：数字回查依据切片，可接 rerun_all
@@ -377,11 +414,12 @@ bash ops/stop.sh           # 停止
 `.github/workflows/ci.yml` 每次 push 跑：
 
 1. `python rerun_all.py` —— 六步离线复跑（建索引→评测集自检→答案评测→出处核验→检索评测→文档质检）
-2. `python -m unittest test_agent_guard.py` —— Agent 护栏与异常兜底单测（11 条）
+2. `python -m unittest test_agent_guard.py` —— Agent 护栏与异常兜底单测（11 条），另加 `test_multi_agent.py` 多 Agent 协作链单测（17 条，注入假 LLM）
 3. `python -m unittest test_stream.py` —— 流式问答接口单测（本地假上游 SSE，7 条）
 4. `python -m unittest test_gateway.py test_trace_report.py` —— 网关单测 15 条 + Trace 报表 2 条（本地假上游 + 临时 Trace）
 5. `qa_kb/test_qa_kb.py` —— 测试知识库检索单测（6 条）+ 10 题评测 Recall@3/Top1/关键词命中
 6. `dbgate` 全部单测（31 条，SQLite，不联网）
+7. `code_search/test_code_search.py` —— 代码检索单测（9 条，临时 Java 文件，不联网）
 
 即"本地跑通了，CI 才可能绿"；CI 红了说明有人改了检索、评测或文档口径。
 
