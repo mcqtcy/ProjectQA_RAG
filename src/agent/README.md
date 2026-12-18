@@ -73,3 +73,12 @@ python agent/agent.py --verbose "质检报告开头写的脚本定位思路是�
 - 循环上限 6 轮，护栏最多打回 2 次，防止死循环和额度浪费。
 - 只接了只读工具，没有写操作、没有联网工具。
 - 模型 weak（glm-4-flash 免费档）时更需要护栏；换强模型护栏依然保留作为保险。
+
+## 多 Agent 协作（multi_agent.py，2026-12-18 补充）
+
+在单 Agent 之上加的另一条链：`Planner` 拆子任务 → `doc_worker` / `db_worker` 各拿一类工具分头取证 → `Synthesizer` 只用材料写答案 → `Verifier`（确定性 `fact_guard` + LLM 审稿）不过就打回重写 1 轮。
+
+- Worker 只拿得到自己那一类工具的 schema，模型越权发出的调用被拒绝执行；Planner JSON 不合法退回「两个都派」。
+- 每次交接记 `handoffs`，工具调用记 `trace`，整条链按 `mode=multi_agent` 落 `run_log.jsonl`。
+- 离线单测：`python -m unittest test_multi_agent.py -v`（17 条，注入假 LLM，不联网）。
+- 真机实测 3 题与边界见 [MULTI_AGENT_实测.md](MULTI_AGENT_实测.md)。

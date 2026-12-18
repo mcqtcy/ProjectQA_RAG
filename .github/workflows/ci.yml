@@ -27,6 +27,14 @@ jobs:
         working-directory: src/agent
         run: python -m unittest test_agent_guard.py -v
 
+      - name: 多 Agent 协作链单测（unittest，17 条，注入假 LLM、不联网）
+        working-directory: src/agent
+        run: python -m unittest test_multi_agent.py -v
+
+      - name: 代码智能检索单测（unittest，9 条，临时 Java 文件、不联网）
+        working-directory: src/code_search
+        run: python -m unittest test_code_search.py -v
+
       - name: 流式问答接口单测（unittest，本地假上游 SSE，不联网）
         working-directory: src
         run: python -m unittest test_stream.py -v
