@@ -1,0 +1,10 @@
+{"query": "选课时间冲突校验为什么失效？", "expect_source": "01-coursehub-defect-conflict.md", "expect_keywords": ["ScoreMapper", "day_of_week", "findSelectedCourses"]}
+{"query": "D-2026-1217-01 的根因和修复方案是什么？", "expect_source": "01-coursehub-defect-conflict.md", "expect_keywords": ["ScoreMapper", "409", "种子"]}
+{"query": "CourseHub 三层测试分别有多少条？", "expect_source": "02-coursehub-test-assets.md", "expect_keywords": ["32", "13", "9"]}
+{"query": "CourseHub 接口自动化怎么清理测试数据？", "expect_source": "02-coursehub-test-assets.md", "expect_keywords": ["cid 9", "cid 15", "/sc/drop"]}
+{"query": "CourseHub 并发选课怎么保证只有一个人成功？", "expect_source": "03-coursehub-concurrency-backend.md", "expect_keywords": ["for update", "DuplicateKeyException", "联合主键"]}
+{"query": "学生并发选两门冲突课程怎么测试？", "expect_source": "03-coursehub-concurrency-backend.md", "expect_keywords": ["409", "Barrier", "200"]}
+{"query": "香蕉成熟度项目大模型生成了多少条测试用例？", "expect_source": "04-banana-testing-and-ai-cases.md", "expect_keywords": ["12 条", "3 条", "预期状态码冲突"]}
+{"query": "香蕉项目接口自动化有多少条，通过率如何？", "expect_source": "04-banana-testing-and-ai-cases.md", "expect_keywords": ["15 条", "15/15", "pytest"]}
+{"query": "多模型网关怎么做重试和降级？", "expect_source": "05-gateway-and-observability.md", "expect_keywords": ["429", "5xx", "主备"]}
+{"query": "网关 Trace 和指标记录哪些字段？", "expect_source": "05-gateway-and-observability.md", "expect_keywords": ["trace_id", "latency_ms", "Prometheus"]}
