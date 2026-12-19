@@ -191,7 +191,7 @@ function exportMd(){
   var ans=document.getElementById('answer-text').innerText;
   var q=document.getElementById('q').value;
   var mode=document.getElementById('mode').value;
-  var md='# RAG 问答记录\n\n- **问题**：'+q+'\n- **策略**：'+mode+'\n- **时间**：'+new Date().toLocaleString()+'\n\n## 回答\n\n'+ans+'\n';
+  var md='# RAG 问答记录\\n\\n- **问题**：'+q+'\\n- **策略**：'+mode+'\\n- **时间**：'+new Date().toLocaleString()+'\\n\\n## 回答\\n\\n'+ans+'\\n';
   var blob=new Blob([md],{type:'text/markdown;charset=utf-8'});
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rag_answer.md';a.click();URL.revokeObjectURL(a.href);
 }
