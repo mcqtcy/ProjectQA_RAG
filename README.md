@@ -359,6 +359,7 @@ web_ui.py         本地问答网页（标准库 http.server，含 /ask/stream S
 test_stream.py    流式接口单测：7 条，假上游 SSE 端到端（不联网）
 test_gateway.py   多模型网关单测：15 条，假上游与临时 Trace（不联网）
 test_trace_report.py Trace 聚合报表单测：2 条
+loadtest_gateway.py 网关并发压测：4 个场景（基线 / 25% 5xx 重试+降级 / 全故障熔断跳过 / 令牌桶限流），本地假上游，输出客户端 P50/P95/P99、QPS 与网关指标
 qa_kb/            测试知识库/缺陷检索 Demo：真实测试资产语料 + 10 题评测集（6 条单测）
 kb_admin.py       知识库管理页：上传、标签、权限、检索调试、使用统计
 doc_lint.py       Markdown 质检：8 条规则，可接 CI
@@ -456,7 +457,7 @@ bash ops/stop.sh           # 停止
 - **Token 与成本估算**：不依赖 tiktoken，按中英文字符启发式估算 prompt/completion/total tokens，并按 provider 的可选单价字段估算成本；数值为估算值，用于趋势与对比而非账单。
 - **指标**：新增 `GatewayMetrics`，记录请求/成功/失败/重试/降级/熔断跳过/限流拒绝次数、token 合计、延迟 P50/P95/P99、按 provider 分布，并同时暴露到现有 `/metrics`（Prometheus 文本）与 `/metrics.json` 的 `llm_gateway` 字段（含 `circuits` 状态）。
 - **Trace 报表与看板**：`trace_report.py` 读取 JSONL Trace，按 provider 聚合调用数、成功率、平均/P95 延迟、token、成本与最近错误；CLI `python trace_report.py --json`，网页 `/traces.json` 与 `/traces` 直接复用。
-- **单测**：`test_gateway.py` 15 条 unittest，用本地假上游与临时 Trace 覆盖 token 估算、旧配置兼容/禁用、429 重试、5xx/超时降级、全失败、流式重试/降级、指标快照、熔断状态机/跳过 provider、令牌桶限流、超时预算、实例缓存与 `ask` 接入，不联网；`test_trace_report.py` 2 条；已接入 CI。
+- **单测**：`test_gateway.py` 15 条 unittest，用本地假上游与临时 Trace 覆盖 token 估算、旧配置兼容/禁用、429 重试、5xx/超时降级、全失败、流式重试/降级、指标快照、熔断状态机/跳过 provider、令牌桶限流、超时预算、实例缓存与 `ask` 接入，不联网；`test_trace_report.py` 2 条；`test_loadtest_gateway.py` 6 条（压测脚本的百分位、降级、熔断、限流与报告渲染）；均不联网，已接入 CI。
 - **容器化**：根目录新增 `Dockerfile` 与 `.dockerignore`，基于 `python:3.11-slim`，无需 pip 安装；默认 `RAG_HOST=0.0.0.0`，暴露 8765，带 `/health` HEALTHCHECK，以非 root 用户运行，构建期校验索引可加载。
 
 ```bash
@@ -470,6 +471,8 @@ docker run --rm -p 8765:8765 \
   projectqa-rag
 # 或从宿主机挂载 llm_config.json：-v "$(pwd)/src/llm_config.json:/app/src/llm_config.json:ro"
 ```
+
+**并发压测（2026-12-19）**：`loadtest_gateway.py` 对网关做 4 个本地假上游场景，报告见 [ops/loadtest/report_2026-12-19.md](ops/loadtest/report_2026-12-19.md)（JSON 同名）：基线（16 并发 × 160 请求、上游 20ms）成功率 100%、QPS 443.1、客户端 P50 27.6 / P95 32.8 ms；主模型每 4 次失败 1 次时重试 42 次、降级 8 次，仍 100% 成功、P95 83.0 ms；主模型全故障时熔断打开后跳过主模型 146 次、降级 160 次，成功率 100%；单 provider 10 请求/秒 + 突发 5 的令牌桶下 80 请求成功 5、拒绝 75。数字仅验证网关层并发行为，不代表真实模型吞吐。
 
 边界：网关是单进程内存指标与本地 JSONL Trace，没有接入 OpenTelemetry/Prometheus 服务端、没有分布式链路追踪与分布式限流；Token/成本是按字符估算的近似值。
 

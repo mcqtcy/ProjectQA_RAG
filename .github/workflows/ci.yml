@@ -41,7 +41,7 @@ jobs:
 
       - name: 多模型网关与 Trace 报表单测（unittest，本地假上游 + 临时 Trace，不联网）
         working-directory: src
-        run: python -m unittest test_gateway.py test_trace_report.py -v
+        run: python -m unittest test_gateway.py test_trace_report.py test_loadtest_gateway.py -v
 
       - name: 测试知识库/缺陷检索评测与单测（10 题评测 + 6 条单测）
         working-directory: src/qa_kb
