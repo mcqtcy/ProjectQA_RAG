@@ -224,6 +224,18 @@ cd src && python -m unittest test_stream.py -v     # 7 条离线单测（假上�
 
 本机 2026-12-17 实测（`glm-4-flash`，问题「为什么把阈值从0.80调到0.92？请给出依据。」）：首段 delta **1.29 秒**到达，完整 574 字用时 19.18 秒，267 个 delta，`generator=llm`，`meta.sources` 带 3 份文件与小节。协议、事件字段、测试清单与边界见 [docs/流式接口.md](src/docs/流式接口.md)。
 
+## React + TypeScript 控制台（`web/`，2026-12-19 补充）
+
+`web/` 是 `src/web_ui.py` 之外的组件化前端实现：React 19 + TypeScript 7 + Vite 8，调用同一套 `/ask/stream`（SSE：`meta → delta → done`，`fetch` + `ReadableStream` 手动解析事件帧，`AbortController` 可中止）与 `/ask`（一次性回答 + TF-IDF / BM25 / 融合三路 top-3 对比表），带六种检索策略切换、依据分数展示与最近 10 条历史（localStorage）。类型定义在 `src/types.ts`，请求层在 `src/api.ts`，界面在 `src/App.tsx`。
+
+```bash
+cd src && python web_ui.py        # 终端 1：后端 127.0.0.1:8765
+cd web && npm install && npm run dev   # 终端 2：5173，/ask 代理到 8765
+npm run build                     # tsc --noEmit && vite build
+```
+
+2026-12-19 实测：`npm run build` 通过（`dist/assets/index-*.js` 225.63 kB / gzip 70.98 kB）；浏览器联调「为什么把阈值从0.80调到0.92」流式 157 ms 收到 meta（3 条依据）+ delta + done（generator: extractive，1000 字），一次性提问 319 ms 并出三路对比表。边界：不重复实现 `/runs` 看板；未接密钥时仍是原文片段降级。详见 [web/README.md](web/README.md)。
+
 ## 运行看板
 
 ```bash
@@ -347,7 +359,7 @@ python doc_lint.py --selftest          # 用内置坏样例验证每条规则能
 
 ## 目录
 
-根目录保留 `启动.bat`、本文与 `dbgate/`；源码、语料、评测、文档统一放在 `src/`。以下内容均位于 `src/` 内（`dbgate/` 单独在根目录）：
+根目录保留 `启动.bat`、本文、`dbgate/` 与 `web/`（React + TypeScript 控制台）；源码、语料、评测、文档统一放在 `src/`。以下内容均位于 `src/` 内（`dbgate/` 单独在根目录）：
 
 ```
 build_index.py    建索引

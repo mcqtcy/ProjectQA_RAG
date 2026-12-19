@@ -52,3 +52,22 @@ jobs:
       - name: 数据网关 dbgate 单测（unittest，SQLite，31 条，不联网）
         working-directory: dbgate
         run: python -m unittest discover -s . -p "test_*.py" -v
+
+  web-console-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: 安装前端依赖
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+
+      - name: 类型检查并构建（tsc --noEmit && vite build）
+        working-directory: web
+        run: npm run build
