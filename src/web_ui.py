@@ -635,9 +635,12 @@ class Handler(BaseHTTPRequestHandler):
 
         def finish(text, status, generator):
             elapsed = int((time.time() - started) * 1000)
-            record_run({"kind": "query", "source": "web", "question": q, "mode": label,
-                        "elapsed_ms": elapsed, "hits": len(hits), "status": status,
-                        "answer_head": text})
+            try:
+                record_run({"kind": "query", "source": "web", "question": q, "mode": label,
+                            "elapsed_ms": elapsed, "hits": len(hits), "status": status,
+                            "answer_head": text})
+            except Exception:
+                pass  # 埋点写入失败（只读目录/磁盘满）不应打断回答
             self._sse("done", {"elapsed_ms": elapsed, "chars": len(text),
                                "generator": generator})
 

@@ -23,6 +23,10 @@ jobs:
         working-directory: src
         run: python rerun_all.py
 
+      - name: 增量索引单测（unittest，6 条，临时目录、不联网）
+        working-directory: src
+        run: python -m unittest test_incremental_index -v
+
       - name: Agent 护栏与异常兜底单测（unittest，无外部依赖、不联网）
         working-directory: src/agent
         run: python -m unittest test_agent_guard.py -v
