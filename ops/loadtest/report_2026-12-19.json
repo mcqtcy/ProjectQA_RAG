@@ -1,0 +1,236 @@
+{
+  "meta": {
+    "generated_at": "2026-12-19 13:02:55"
+  },
+  "results": [
+    {
+      "name": "基线：单模型健康（20ms 上游延迟）",
+      "total": 160,
+      "concurrency": 16,
+      "success": 160,
+      "failed": 0,
+      "successRatePct": 100.0,
+      "durationS": 0.361,
+      "qps": 443.1,
+      "clientLatencyMs": {
+        "avg": 28.43,
+        "p50": 27.58,
+        "p95": 32.77,
+        "p99": 95.35,
+        "max": 100.8
+      },
+      "gateway": {
+        "requests_total": 160,
+        "success_total": 160,
+        "failures_total": 0,
+        "error_rate_pct": 0.0,
+        "retries_total": 0,
+        "fallbacks_total": 0,
+        "circuit_skips_total": 0,
+        "rate_limited_total": 0,
+        "prompt_tokens_est_total": 11840,
+        "completion_tokens_est_total": 311,
+        "latency_ms": {
+          "p50": 27.46,
+          "p95": 32.64,
+          "p99": 54.69,
+          "max": 100.65,
+          "samples": 160
+        },
+        "by_provider": {
+          "primary": {
+            "requests": 160,
+            "ok": 160,
+            "fail": 0
+          }
+        }
+      },
+      "circuits": {
+        "primary": {
+          "state": "closed",
+          "failures": 0,
+          "opened_times": 0
+        }
+      },
+      "label": "基线：单模型健康（20ms 上游延迟）"
+    },
+    {
+      "name": "主模型 25% 5xx：重试 + 降级到备用",
+      "total": 160,
+      "concurrency": 16,
+      "success": 160,
+      "failed": 0,
+      "successRatePct": 100.0,
+      "durationS": 0.46,
+      "qps": 347.8,
+      "clientLatencyMs": {
+        "avg": 40.76,
+        "p50": 31.19,
+        "p95": 83.01,
+        "p99": 102.71,
+        "max": 106.13
+      },
+      "gateway": {
+        "requests_total": 210,
+        "success_total": 160,
+        "failures_total": 50,
+        "error_rate_pct": 23.81,
+        "retries_total": 42,
+        "fallbacks_total": 8,
+        "circuit_skips_total": 0,
+        "rate_limited_total": 0,
+        "prompt_tokens_est_total": 15540,
+        "completion_tokens_est_total": 305,
+        "latency_ms": {
+          "p50": 29.43,
+          "p95": 35.9,
+          "p99": 44.36,
+          "max": 53.63,
+          "samples": 210
+        },
+        "by_provider": {
+          "primary": {
+            "requests": 202,
+            "ok": 152,
+            "fail": 50
+          },
+          "backup": {
+            "requests": 8,
+            "ok": 8,
+            "fail": 0
+          }
+        }
+      },
+      "circuits": {
+        "primary": {
+          "state": "closed",
+          "failures": 0,
+          "opened_times": 0
+        },
+        "backup": {
+          "state": "closed",
+          "failures": 0,
+          "opened_times": 0
+        }
+      },
+      "label": "主模型 25% 5xx：重试 + 降级到备用"
+    },
+    {
+      "name": "主模型全故障：熔断打开后跳过主模型、全量走备用",
+      "total": 160,
+      "concurrency": 16,
+      "success": 160,
+      "failed": 0,
+      "successRatePct": 100.0,
+      "durationS": 0.365,
+      "qps": 438.6,
+      "clientLatencyMs": {
+        "avg": 34.6,
+        "p50": 33.41,
+        "p95": 53.31,
+        "p99": 56.04,
+        "max": 56.28
+      },
+      "gateway": {
+        "requests_total": 174,
+        "success_total": 160,
+        "failures_total": 14,
+        "error_rate_pct": 8.05,
+        "retries_total": 0,
+        "fallbacks_total": 160,
+        "circuit_skips_total": 146,
+        "rate_limited_total": 0,
+        "prompt_tokens_est_total": 12876,
+        "completion_tokens_est_total": 311,
+        "latency_ms": {
+          "p50": 32.68,
+          "p95": 37.87,
+          "p99": 49.17,
+          "max": 50.57,
+          "samples": 174
+        },
+        "by_provider": {
+          "primary": {
+            "requests": 14,
+            "ok": 0,
+            "fail": 14
+          },
+          "backup": {
+            "requests": 160,
+            "ok": 160,
+            "fail": 0
+          }
+        }
+      },
+      "circuits": {
+        "primary": {
+          "state": "open",
+          "failures": 14,
+          "opened_times": 1
+        },
+        "backup": {
+          "state": "closed",
+          "failures": 0,
+          "opened_times": 0
+        }
+      },
+      "label": "主模型全故障：熔断打开后跳过主模型、全量走备用"
+    },
+    {
+      "name": "令牌桶限流：10 请求/秒、突发 5，20 并发 × 80 请求",
+      "total": 80,
+      "concurrency": 20,
+      "success": 5,
+      "failed": 75,
+      "successRatePct": 6.2,
+      "durationS": 0.029,
+      "qps": 2791.6,
+      "clientLatencyMs": {
+        "avg": 1.41,
+        "p50": 0.11,
+        "p95": 16.01,
+        "p99": 25.59,
+        "max": 25.59
+      },
+      "gateway": {
+        "requests_total": 80,
+        "success_total": 5,
+        "failures_total": 75,
+        "error_rate_pct": 93.75,
+        "retries_total": 0,
+        "fallbacks_total": 0,
+        "circuit_skips_total": 0,
+        "rate_limited_total": 75,
+        "prompt_tokens_est_total": 5920,
+        "completion_tokens_est_total": 5,
+        "latency_ms": {
+          "p50": 0.0,
+          "p95": 15.9,
+          "p99": 18.57,
+          "max": 25.37,
+          "samples": 80
+        },
+        "by_provider": {
+          "gateway-ratelimit": {
+            "requests": 75,
+            "ok": 0,
+            "fail": 75
+          },
+          "primary": {
+            "requests": 5,
+            "ok": 5,
+            "fail": 0
+          }
+        }
+      },
+      "circuits": {
+        "primary": {
+          "state": "closed",
+          "failures": 0,
+          "opened_times": 0
+        }
+      },
+      "label": "令牌桶限流：10 请求/秒、突发 5，20 并发 × 80 请求"
+    }
+  ]
+}
