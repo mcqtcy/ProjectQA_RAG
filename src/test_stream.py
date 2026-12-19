@@ -11,6 +11,7 @@
 import json
 import os
 import sys
+import tempfile
 import threading
 import unittest
 import urllib.error
@@ -24,6 +25,7 @@ if HERE not in sys.path:
 
 import ask          # noqa: E402
 import web_ui       # noqa: E402
+from agent import run_log  # noqa: E402
 
 MOCK_CHUNKS = ["根据", "项目文档，", "阈值从 0.80 调到 0.92。"]
 
@@ -114,8 +116,13 @@ class StreamTest(unittest.TestCase):
         os.environ["RAG_BASE_URL"] = "http://127.0.0.1:%d/v1" % self.llm_port
         os.environ["RAG_MODEL"] = "mock-model"
         os.environ.pop("RAG_DISABLE_LLM", None)
+        self._log_tmp = tempfile.TemporaryDirectory()
+        self._old_log = run_log.LOG
+        run_log.LOG = os.path.join(self._log_tmp.name, "run_log.jsonl")
 
     def tearDown(self):
+        run_log.LOG = self._old_log
+        self._log_tmp.cleanup()
         os.environ.clear()
         os.environ.update(self._env)
 

@@ -52,7 +52,7 @@
 
 ## 评测
 
-`questions.jsonl` 20 条问题，每条标两样东西：该命中的文件（可多个）、答案里必须出现的字符串。两个指标：
+`questions.jsonl` **40 条**问题（2026-12-19 从旧 20 条扩到 40 条，旧集存档 `eval/questions_20_v1.jsonl`），每条标两样东西：该命中的文件（可多个）、答案里必须出现的字符串。两个指标：
 
 - **Doc@k**：top-k 里有切片来自预期文件 —— 检索找对地方了
 - **Ans@k**：top-k 里有切片**既**来自预期文件**又**含答案关键词 —— 找到能回答的那段了
@@ -64,6 +64,8 @@
 | TF-IDF 余弦 | 90.0% | 100% | 70.0% | 95.0% | 0.817 |
 | BM25 | 85.0% | 100% | 70.0% | 95.0% | 0.825 |
 | **融合（采用）** | **90.0%** | **100%** | **75.0%** | **95.0%** | **0.842** |
+
+> 上表是**旧 20 条**口径（历史对照，保持不变）。**全量 40 条**（2026-12-19 扩集实测，`python eval/eval_retrieval_expand_report.py` → `eval/retrieval_expand_report.md`）：TF-IDF Ans@3 92.5% / MRR 0.817，BM25 92.5% / 0.850，融合 92.5% / 0.842，重排 **95.0% / 0.850**；新增 20 条单独看融合 90.0% / 0.842、BM25 90.0% / 0.875。扩集后仍未命中的新题 2 条（`inference_ms` 包含哪些步骤、死亡结算三段）保留不调权重。
 
 复现：`python eval_rag.py --compare`
 
@@ -116,7 +118,7 @@ python eval_rag.py --compare --vec                 # 并入向量与融合两路
 
 等权融合把 Doc@1 从 90% 提到 95%，但把「D-002 这个缺陷的现象和修复方法」的答案片段挤出 top-3，Ans@3 从 95% 降到 90%。默认仍用词法 hybrid，向量通道保留为可选。
 
-评测集只有 20 条，1 条就是 5 个百分点，上面两处差异各来自单条问题，不做显著性结论，也不为单条去调融合权重。未接入向量数据库（Milvus / Pinecone）与近似索引（HNSW / IVF）：128 条切片用暴力 KNN 单次查询中位 16ms，加索引层没有收益。
+评测集旧版只有 20 条，1 条就是 5 个百分点，上面两处差异各来自单条问题，不做显著性结论，也不为单条去调融合权重。2026-12-19 扩到 40 条后同样不针对新题调权重（全量 40 条融合 Ans@3 92.5%、重排 95.0%，见 `eval/retrieval_expand_report.md`）。未接入向量数据库（Milvus / Pinecone）与近似索引（HNSW / IVF）：128 条切片用暴力 KNN 单次查询中位 16ms，加索引层没有收益。
 
 ### 结构重排（可选）
 
@@ -159,7 +161,8 @@ python eval_rag.py --compare --rerank   # 四种打分对比，含 hybrid→rera
 ## 怎么跑
 
 ```bash
-python build_index.py            # 建索引（128 条切片，约 1 秒）
+python build_index.py            # 全量建索引（128 条切片，约 1 秒）
+python build_index.py --incremental   # 增量建索引：按文件 sha256 只重切变更/新增文件，未改的复用旧切片
 python ask.py "为什么把阈值从0.80调到0.92"
 python eval_rag.py --compare     # 三种打分对比
 python eval_rag.py --verbose     # 逐条看命中情况
@@ -182,7 +185,7 @@ python eval_rag.py --verbose     # 逐条看命中情况
 ## 一键重跑
 
 ```bash
-python rerun_all.py           # 六步离线评测：建索引 → 评测集自检 → 26 条答案评测 → 答案出处核验 → 20 条检索评测 → 文档质检
+python rerun_all.py           # 六步离线评测：建索引 → 评测集自检 → 26 条答案评测 → 答案出处核验 → 40 条检索评测 → 文档质检
 python rerun_all.py --vec     # 检索评测并入向量两路
 python rerun_all.py --agent   # 加跑 Agent 轨迹评测（调模型，会重写 eval/agent_report.*）
 ```
@@ -190,6 +193,8 @@ python rerun_all.py --agent   # 加跑 Agent 轨迹评测（调模型，会重�
 每步独立子进程，单步失败不中断后续，末尾统一汇总。默认步骤不调模型、不改写报告，只由各脚本刷新自己的产物；`--agent` 因调用 glm-4-flash 单独列为开关。实测六步全过约 2 秒内完成，跑完 `eval/report.md` 与入库版本逐字一致。
 
 建索引时排除 `corpus/README.md`（目录说明，不是语料），材料固定为 13 份文档、128 条切片；否则重跑会把说明文件切进去，指标漂移。
+
+**增量索引（2026-12-19）**：`build_index.py --incremental` 读取现有 `index.json`，按文件内容 sha256 比对——未改动的文件直接复用旧切片（`reused_files`），只重切变更/新增的文件（`rebuilt_files`），已删除的文件移除（`removed_files`），df/idf 仍按全量切片重算；旧索引没有 `doc_hashes` 时自动退化为全量重建。实测对当前语料执行一次：重建 0 个、复用 13 个。单测 6 条（无变更全复用 / 改一个只重切一个 / 新增 / 删除 / 与全量重建结果逐项一致 / 旧索引退化），`python -m unittest test_incremental_index -v`。限制：切片参数（MAX_CHUNK / OVERLAP / TITLE_BOOST）变了必须全量重建；索引仍是整文件写入，不是磁盘级追加。
 
 ## 网页演示
 
@@ -382,7 +387,7 @@ agent/multi_agent.py 多 Agent 协作：Planner + doc/db Worker + Synthesizer + 
 agent/run_log.py  运行埋点：写入 JSONL、聚合策略分布与 Agent 指标
 code_search/      代码智能检索：Java 方法级切片 + 跨文件调用边 + BM25 检索（9 条单测）
 vector_search.py  向量检索通道（embedding-3 + 余弦 KNN），评测未采用、网页可切换
-eval_rag.py       20 条评测与三种打分对比
+eval_rag.py       40 条检索评测与三种打分对比（旧 20 条存档 eval/questions_20_v1.jsonl）
 citation_check.py 答案出处核验：数字回查依据切片，可接 rerun_all
 questions.jsonl   评测集
 eval/             答案级评测（26 条 golden set + rubric）与智能体轨迹评测（8 条任务）
@@ -398,7 +403,7 @@ docs/anythingllm_对比实测.md  AnythingLLM Desktop v1.21.0 对香蕉 6 份文
 ---
 
 姜鸿鑫 · 黑龙江八一农垦大学 计算机科学与技术（2028 届）
-19845290798 · asdmdlbjn21@163.com
+GitHub: github.com/mcqtcy · asdmdlbjn21@163.com
 
 
 ## 运维与监控（2026-12-16 补充）
@@ -435,6 +440,8 @@ bash ops/stop.sh           # 停止
 7. `code_search/test_code_search.py` —— 代码检索单测（9 条，临时 Java 文件，不联网）
 
 即"本地跑通了，CI 才可能绿"；CI 红了说明有人改了检索、评测或文档口径。
+
+> 注意：不要从仓库根目录直接 `pytest`。`src/gateway.py` 与 `dbgate/gateway.py` 同名、`src/agent/agent.py` 与 `agent` 包同名，根目录收集会串模块；请按上面分目录用 `python -m unittest` 跑。
 
 ### 边界
 

@@ -1,0 +1,20 @@
+{"q": "为什么把面积阈值从0.80调到0.92", "src": ["banana_质检报告.md", "banana_audit-rules.md"], "kw": "0.92"}
+{"q": "框面积分布的中位数和P90是多少", "src": ["banana_质检报告.md", "banana_查询结果.md", "banana_audit-rules.md"], "kw": "0.847"}
+{"q": "默认阈值0.80时命中多少张图、占比多少", "src": ["banana_质检报告.md", "banana_查询结果.md", "banana_audit-rules.md"], "kw": "23.1"}
+{"q": "6条质检规则分别是查什么的", "src": ["banana_audit-rules.md"], "kw": "类别不均衡"}
+{"q": "出现白霉绿霉的香蕉算哪一类", "src": ["banana_标注规范.md"], "kw": "rotten"}
+{"q": "褐斑面积30%到70%应该判为哪一类", "src": ["banana_标注规范.md"], "kw": "overripe"}
+{"q": "D-002这个缺陷的现象和修复方法", "src": ["banana_缺陷记录.md"], "kw": "Content-Length"}
+{"q": "11MB的超大请求为什么能快速返回，不会打爆内存", "src": ["banana_缺陷记录.md"], "kw": "413"}
+{"q": "健康检查为什么要加缓存，加了几秒", "src": ["banana_缺陷记录.md", "banana_api.md"], "kw": "缓存"}
+{"q": "还有哪两条缺陷没有修复", "src": ["banana_缺陷记录.md"], "kw": "D-003"}
+{"q": "为什么预处理用letterbox而不是直接resize", "src": ["banana_api.md"], "kw": "letterbox"}
+{"q": "Java版推理服务为什么不加载模型", "src": ["banana_api.md"], "kw": "转发"}
+{"q": "测试集只有4张，指标能不能当性能结论", "src": ["banana_项目说明.md"], "kw": "测试集"}
+{"q": "ONNX导出之后怎么验证精度没有掉", "src": ["banana_项目说明.md", "banana_api.md"], "kw": "IoU"}
+{"q": "CourseHub的登录和菜单权限是怎么做的", "src": ["coursehub_auth-flow.md"], "kw": "Shiro"}
+{"q": "数据库一共几张表，主要有哪些", "src": ["coursehub_database.md"], "kw": "t_"}
+{"q": "血弹的升级曲线和经验倍数是多少", "src": ["bloodbullet_README.md", "bloodbullet_改动记录.md"], "kw": "1.75"}
+{"q": "为什么把自动开枪改成瞄准偏差不超过7度才开火", "src": ["bloodbullet_改动记录.md", "bloodbullet_README.md"], "kw": "7"}
+{"q": "一局最多能拿几个词条", "src": ["bloodbullet_README.md"], "kw": "词条"}
+{"q": "16条测试用例分别覆盖哪些场景", "src": ["banana_测试用例.md"], "kw": "并发"}

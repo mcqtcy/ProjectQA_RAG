@@ -18,3 +18,23 @@
 {"q": "为什么把自动开枪改成瞄准偏差不超过7度才开火", "src": ["bloodbullet_改动记录.md", "bloodbullet_README.md"], "kw": "7"}
 {"q": "一局最多能拿几个词条", "src": ["bloodbullet_README.md"], "kw": "词条"}
 {"q": "16条测试用例分别覆盖哪些场景", "src": ["banana_测试用例.md"], "kw": "并发"}
+{"q": "遮挡超过一半的果实还要不要标注", "src": ["banana_标注规范.md"], "kw": "遮挡"}
+{"q": "标注框能不能把阴影也画进去", "src": ["banana_标注规范.md"], "kw": "阴影"}
+{"q": "拿不准的样本怎么处理，能不能进训练集", "src": ["banana_标注规范.md"], "kw": "doubt"}
+{"q": "半青半黄的香蕉黄色面积到多少才算熟", "src": ["banana_标注规范.md"], "kw": "10%"}
+{"q": "Java版为什么要把502、503、504分开返回", "src": ["banana_api.md"], "kw": "504"}
+{"q": "bbox_xyxy是原图坐标还是模型输入坐标", "src": ["banana_api.md"], "kw": "原图"}
+{"q": "inference_ms里都算了哪些步骤", "src": ["banana_api.md"], "kw": "NMS"}
+{"q": "操作日志和访问日志为什么走两条通道", "src": ["coursehub_auth-flow.md"], "kw": "t_access_log"}
+{"q": "菜单权限为什么用前缀匹配而不是精确匹配", "src": ["coursehub_auth-flow.md"], "kw": "前缀"}
+{"q": "登录时验证码和密码哪个先校验", "src": ["coursehub_auth-flow.md"], "kw": "验证码"}
+{"q": "Excel导入一行有错会不会整批回滚", "src": ["coursehub_auth-flow.md"], "kw": "回滚"}
+{"q": "选课表为什么用联合主键不加自增id", "src": ["coursehub_database.md"], "kw": "联合主键"}
+{"q": "为什么没有建t_permission权限表", "src": ["coursehub_database.md"], "kw": "t_permission"}
+{"q": "删除教师和删除学生的外键策略有什么不同", "src": ["coursehub_database.md"], "kw": "SET NULL"}
+{"q": "数据涨到十万级要优先补哪两个索引", "src": ["coursehub_database.md"], "kw": "t_sc(cid)"}
+{"q": "香蕉框面积和类别之间是不是相关的", "src": ["banana_数据分析报告.md"], "kw": "相关"}
+{"q": "血弹的死亡结算分哪三段、每屏回答什么", "src": ["bloodbullet_README.md"], "kw": "三段式"}
+{"q": "击杀返还算法为什么改成按实际打进敌人身上的血", "src": ["bloodbullet_改动记录.md"], "kw": "cost_taken"}
+{"q": "血弹0.9.3把哪三个词条削弱了", "src": ["bloodbullet_改动记录.md"], "kw": "狂热"}
+{"q": "D-006里P90不一致最后是怎么处理的", "src": ["banana_缺陷记录.md"], "kw": "0.847"}

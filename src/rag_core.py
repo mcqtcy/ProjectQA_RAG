@@ -9,6 +9,7 @@
 - 打分留了两套实现（TF-IDF 余弦 / BM25），是为了能拿同一批问题做对比、说清为什么换：
   TF-IDF 不做长度归一化，长切片因为词多而虚高；BM25 用 k1/b 压住长度影响。
 """
+import hashlib
 import json
 import math
 import os
@@ -155,28 +156,61 @@ def chunk_body(body):
     return [c for c in chunks if len(c) >= MIN_CHUNK]
 
 
-def build_index(corpus_dir):
-    """读语料目录下所有 .md，切片并统计词频。README.md 是目录说明，不进语料。"""
+def _chunks_for_file(fn, md):
+    """把一个 markdown 文件切成按标题分段的切片列表（不含 id）。"""
+    out = []
+    for crumb, body in split_sections(md):
+        for c in chunk_body(body):
+            body_toks = tokenize(c)
+            head_toks = tokenize(crumb)
+            tf = Counter(body_toks)
+            tf.update(head_toks * TITLE_BOOST)
+            out.append({
+                "id": len(out),
+                "source": fn,
+                "crumb": crumb,
+                "text": c,
+                "tf": dict(tf),
+                "len": sum(tf.values()),
+            })
+    return out
+
+
+def build_index(corpus_dir, prev_index=None):
+    """读语料目录下所有 .md，切片并统计词频。README.md 是目录说明，不进语料。
+
+    prev_index 不为 None 时走增量：按文件内容 sha256 比对，未改的文件直接复用旧切片，
+    只重切新增/变更的文件，删除已不存在的文件；df/idf 仍按全量切片重算。
+    前提是切片参数（MAX_CHUNK / OVERLAP / TITLE_BOOST）没变，否则请全量重建。
+    """
     files = sorted(f for f in os.listdir(corpus_dir)
                    if f.lower().endswith(".md") and f.lower() != "readme.md")
-    chunks = []
+    docs = {}
     for fn in files:
-        with open(os.path.join(corpus_dir, fn), encoding="utf-8") as f:
-            md = f.read()
-        for crumb, body in split_sections(md):
-            for c in chunk_body(body):
-                body_toks = tokenize(c)
-                head_toks = tokenize(crumb)
-                tf = Counter(body_toks)
-                tf.update(head_toks * TITLE_BOOST)
-                chunks.append({
-                    "id": len(chunks),
-                    "source": fn,
-                    "crumb": crumb,
-                    "text": c,
-                    "tf": dict(tf),
-                    "len": sum(tf.values()),
-                })
+        with open(os.path.join(corpus_dir, fn), "rb") as f:
+            raw = f.read()
+        docs[fn] = (raw.decode("utf-8"), hashlib.sha256(raw).hexdigest())
+
+    prev_hashes = {}
+    prev_by_src = {}
+    if prev_index is not None:
+        prev_hashes = prev_index.get("meta", {}).get("doc_hashes", {}) or {}
+        for c in prev_index.get("chunks", []):
+            prev_by_src.setdefault(c["source"], []).append(c)
+
+    chunks = []
+    rebuilt, reused = [], []
+    for fn in files:
+        md, h = docs[fn]
+        if prev_index is not None and fn in prev_by_src and prev_hashes.get(fn) == h:
+            reused.append(fn)
+            chunks.extend(dict(c) for c in prev_by_src[fn])
+        else:
+            rebuilt.append(fn)
+            chunks.extend(_chunks_for_file(fn, md))
+    removed = sorted(set(prev_by_src) - set(docs)) if prev_index is not None else []
+    for i, c in enumerate(chunks):
+        c["id"] = i
 
     n = len(chunks)
     df = Counter()
@@ -185,13 +219,19 @@ def build_index(corpus_dir):
     idf = {t: math.log((n - v + 0.5) / (v + 0.5) + 1.0) for t, v in df.items()}
     avg_len = sum(c["len"] for c in chunks) / max(1, n)
 
-    return {
-        "meta": {"chunks": n, "files": len(files), "vocab": len(df),
-                 "avg_len": round(avg_len, 2), "max_chunk": MAX_CHUNK,
-                 "title_boost": TITLE_BOOST},
-        "idf": idf,
-        "chunks": chunks,
+    meta = {
+        "chunks": n, "files": len(files), "vocab": len(df),
+        "avg_len": round(avg_len, 2), "max_chunk": MAX_CHUNK,
+        "title_boost": TITLE_BOOST,
+        "doc_hashes": {fn: docs[fn][1] for fn in files},
     }
+    if prev_index is not None:
+        meta["incremental"] = True
+        meta["rebuilt_files"] = rebuilt
+        meta["reused_files"] = reused
+        meta["removed_files"] = removed
+
+    return {"meta": meta, "idf": idf, "chunks": chunks}
 
 
 def _bm25(index, q_tokens, k):
