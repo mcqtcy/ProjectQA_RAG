@@ -45,6 +45,11 @@ class TestAgentGuard(unittest.TestCase):
         self.assertIn("结果级核验未通过", problems[0])
         self.assertIn("13", problems[0])
 
+        vague = agent.fact_guard("质检文档报告里阈值调过后误报率是20%多。", trace=[
+            {"turn": 1, "tool": "search_docs", "args": {}, "result": "阈值 0.80 占比 23.1%，0.92 占比 7.7%"},
+        ])
+        self.assertTrue(any("约数" in p for p in vague), vague)
+
     def test_fact_guard_v2_passes_number_present_in_results(self):
         trace = [
             {"turn": 1, "tool": "query_banana_db", "args": {"sql": "SELECT COUNT(*)"}, "result": "COUNT(*)=128"},
@@ -128,6 +133,14 @@ class TestAgentGuard(unittest.TestCase):
         self.assertIn("模型调用失败", ans)
         self.assertEqual(trace, [])
         self.assertEqual(mock_rec.call_args[0][0]["status"], "error")
+
+    def test_search_docs_returns_full_rule_list(self):
+        """A5 回归：六条规则表格不能被 300 字截断截没，默认 top_k 一次带全。"""
+        import tools
+
+        out = tools.tool_search_docs("6条质检规则分别是什么")
+        for word in ("空标注", "坐标越界", "超小框", "超大框", "同类重复", "类别不均衡"):
+            self.assertIn(word, out)
 
 
 if __name__ == "__main__":

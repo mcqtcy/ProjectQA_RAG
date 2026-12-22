@@ -94,9 +94,9 @@ python citation_check.py --selftest       # 四类问题用内置样例验证触
 | 评什么 | 脚本 | 主要结果 |
 |---|---|---|
 | 答案对不对 | `eval/run_eval.py` | 26 条（20 可答 / 6 拒答），完全命中 90%，要点平均覆盖 92.5%，两套判据一致率 96.2%、加权 Kappa 0.79 |
-| 工具调用合不合规 | `eval/agent_eval.py` | 8 条任务跑三次，完成率均 5/8，工具选择 8/8；失败集中在数字引用，不在选工具 |
+| 工具调用合不合规 | `eval/agent_eval.py` | 8 条任务：2026-12-22 改前跑三次完成率均 5/8；修补检索截断/切片合并并加约数拦截后复评 **7/8（87.5%，单次观测）**，工具选择 8/8，平均 1.5 轮；A3 仍只写“24 张降至 8 张”没写 23.1% |
 
-两份报告的结论、踩过的坑与评测集的三次修正记录在 [eval/README.md](src/eval/README.md)，方法梳理在 [docs/评测方法.md](src/docs/评测方法.md)；五层测试用例（检索 40 条 / 答案 26 条 / Agent 8 条×3 次 / 护栏 11 条 / SSE 7 条）的设计方法、判定与实测结果在 [docs/智能体测试用例设计.md](src/docs/智能体测试用例设计.md)。另外用 AnythingLLM Desktop v1.21.0（generic-openai → 智谱 glm-4-flash + embedding-2，LanceDB）对香蕉项目 6 份文档做了 7 题实测：完全正确 2 题、重试后基本正确 1 题、错误 1 题、部分正确 3 题，对照与原始输出见 [docs/anythingllm_对比实测.md](src/docs/anythingllm_对比实测.md) 与 [eval/anythingllm_实测原始输出.json](src/eval/anythingllm_实测原始输出.json)。
+两份报告的结论、踩过的坑与评测集的三次修正记录在 [eval/README.md](src/eval/README.md)，方法梳理在 [docs/评测方法.md](src/docs/评测方法.md)；五层测试用例（检索 40 条 / 答案 26 条 / Agent 8 条（改前 3 次 + 改后复评 1 次）/ 护栏 12 条 / SSE 7 条）的设计方法、判定与实测结果在 [docs/智能体测试用例设计.md](src/docs/智能体测试用例设计.md)。另外用 AnythingLLM Desktop v1.21.0（generic-openai → 智谱 glm-4-flash + embedding-2，LanceDB）对香蕉项目 6 份文档做了 7 题实测：完全正确 2 题、重试后基本正确 1 题、错误 1 题、部分正确 3 题，对照与原始输出见 [docs/anythingllm_对比实测.md](src/docs/anythingllm_对比实测.md) 与 [eval/anythingllm_实测原始输出.json](src/eval/anythingllm_实测原始输出.json)。
 
 ## 向量检索通道（实测未采用）
 
@@ -432,7 +432,7 @@ bash ops/stop.sh           # 停止
 `.github/workflows/ci.yml` 每次 push 跑：
 
 1. `python rerun_all.py` —— 六步离线复跑（建索引→评测集自检→答案评测→出处核验→检索评测→文档质检）
-2. `python -m unittest test_agent_guard.py` —— Agent 护栏与异常兜底单测（11 条），另加 `test_multi_agent.py` 多 Agent 协作链单测（17 条，注入假 LLM）
+2. `python -m unittest test_agent_guard.py` —— Agent 护栏与异常兜底单测（12 条，含六条规则完整召回回归），另加 `test_multi_agent.py` 多 Agent 协作链单测（17 条，注入假 LLM）
 3. `python -m unittest test_stream.py` —— 流式问答接口单测（本地假上游 SSE，7 条）
 4. `python -m unittest test_gateway.py test_trace_report.py` —— 网关单测 15 条 + Trace 报表 2 条（本地假上游 + 临时 Trace）
 5. `qa_kb/test_qa_kb.py` —— 测试知识库检索单测（6 条）+ 10 题评测 Recall@3/Top1/关键词命中

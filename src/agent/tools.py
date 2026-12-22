@@ -78,18 +78,25 @@ SQL_LIBRARY = {
 }
 
 
-def tool_search_docs(query: str, top_k: int = 3) -> str:
-    """检索 13 份项目文档，返回 top-k 片段并带出处。"""
+def tool_search_docs(query: str, top_k: int = 5) -> str:
+    """检索 13 份项目文档，返回 top-k 片段并带出处（默认 5 条，最多 8 条）。"""
     if not os.path.exists(INDEX):
         return "[检索失败] 索引不存在，请先在项目根目录运行 build_index.py"
     idx = load_index(INDEX)
     hits = search(idx, query, top_k)
     if not hits:
         return "[检索结果] 没有命中相关内容，换个说法再试。"
+    # 同一个 crumb 下可能有被切开的续片（如规则表 + 表后的说明），命中任意一片时合并回同一小节
+    groups = {}
+    for c in idx.get("chunks", []):
+        groups.setdefault((c.get("source"), c.get("crumb")), []).append(c.get("text", ""))
     lines = ["[检索结果]"]
     for i, (score, chunk) in enumerate(hits, 1):
         lines.append("%d. %s > %s (相似度 %.3f)" % (i, chunk["source"], chunk["crumb"], score))
-        lines.append("   " + chunk["text"].replace("\n", " ")[:300])
+        # 列表/表格类内容经常超过 300 字，截太短会把规则表截没；放宽到 900 字
+        parts = groups.get((chunk.get("source"), chunk.get("crumb")), [chunk.get("text", "")])
+        full_text = " ".join(parts).replace("\n", " ")
+        lines.append("   " + full_text[:900])
     return "\n".join(lines)
 
 
@@ -139,12 +146,12 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "search_docs",
-            "description": "检索项目文档（13份，含香蕉质检/标注规范/缺陷记录、血弹改动记录、CourseHub数据库等）。回答文档里写了什么、为什么这么做时调用。",
+            "description": "检索项目文档（13份，含香蕉质检/标注规范/缺陷记录、血弹改动记录、CourseHub数据库等）。回答文档里写了什么、为什么这么做时调用。问规则清单、步骤、有哪些时 top_k 传 5~8。",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "query": {"type": "string", "description": "检索问题，用自然语言描述要找的内容"},
-                    "top_k": {"type": "integer", "description": "返回条数，默认3，最多5", "default": 3},
+                    "top_k": {"type": "integer", "description": "返回条数，默认5，最多8", "default": 5},
                 },
                 "required": ["query"],
             },
@@ -172,7 +179,7 @@ TOOL_SCHEMAS = [
 ]
 
 TOOL_DISPATCH = {
-    "search_docs": lambda a: tool_search_docs(a.get("query", ""), min(int(a.get("top_k", 3) or 3), 5)),
+    "search_docs": lambda a: tool_search_docs(a.get("query", ""), min(int(a.get("top_k", 5) or 5), 8)),
     "query_banana_db": lambda a: tool_query_banana_db(a.get("intent", ""), a.get("question", "")),
 }
 

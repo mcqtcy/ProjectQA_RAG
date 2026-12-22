@@ -11,6 +11,7 @@
 """
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -40,6 +41,9 @@ SYSTEM = (
     "- 答案里的每一句话都必须能在工具返回里找到出处；工具没返回的内容一律不许写。\n"
     "- 用户问了几件事就必须分别查证几件，缺哪件就先调对应工具，绝不靠推测补全。\n"
     "- 禁止推算：不许从分位数推数量、不许从百分比推张数、不许编造“没有”的结论。\n"
+    "- 数字保持工具返回的原始精度，不能四舍五入或改写法（如原文 23.1% 不能写成 23%，原文 8 张就写 8 张）；涉及“为什么改/前后变化”的问题，必须成对写出调整前后的关键数值，原文是百分数就写百分数，不要用“20% 多”这类约数代替。\n"
+    "- 问“分别是什么、有哪些、几条、清单”时，search_docs 的 top_k 至少传 5，一次拿全再作答；问几件事就逐条回答，收尾前对照问题检查是否每问都有明确结论。\n"
+"- 回答格式：先直接回答；只要用到统计或对比数字，结尾加一行“依据：...”，把工具返回里的原始数字和百分比原样抄进去（不要用“多/约”概括）。\n"
     "- 同一工具相同参数不重复调用。查完确认够了才回答，并写明依据来自哪个工具。\n"
 )
 
@@ -123,6 +127,12 @@ def fact_guard(answer, trace):
         problems.append("你声称了数据库里的数字，但工具轨迹里没有 query_banana_db 调用。请先调用它拿到真实数字，再回答。")
     if any(w in answer for w in ("文档", "报告", "脚本", "质检", "规则")) and "search_docs" not in used:
         problems.append("你引用了文档内容，但工具轨迹里没有 search_docs 调用。请先检索文档，再回答。")
+    if not problems and trace:
+        vague = re.search(r"(?:约|大约|大概)\s*\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*%\s*(?:多|左右)", answer)
+        if vague:
+            problems.append(
+                "结果级核验未通过：答案用了约数（%s），请直接引用工具返回里的原始数字/百分比，不要用“多/约”概括。"
+                % vague.group(0))
     if not problems and trace:
         bad = [n for n in _extract_numbers(answer)
                if not _number_in_results(n, trace)]
