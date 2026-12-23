@@ -647,7 +647,7 @@ class Handler(BaseHTTPRequestHandler):
         refused, why, ev = should_refuse(idx, q, hits)
         sources = [] if refused else [
             {"n": i, "slice_id": c["id"], "source": c["source"], "crumb": c["crumb"],
-             "score": round(score, 4)}
+             "score": round(score, 4), "text": c["text"][:400]}
             for i, (score, c) in enumerate(hits, 1)]
 
         self.send_response(200)

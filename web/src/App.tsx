@@ -125,7 +125,7 @@ export default function App() {
       setMeta({
         question: result.question,
         mode: result.mode_label,
-        sources: result.selected,
+        sources: result.selected.map((src, i) => ({ ...src, n: i + 1 })),
         stream: false,
         warning: result.warning,
       });
@@ -283,6 +283,12 @@ export default function App() {
                   <li key={src.n}>
                     <strong>{src.source}</strong> › {src.crumb}
                     <span className="score">score {src.score.toFixed(4)}</span>
+                    {src.text && (
+                      <p className="snippet">
+                        {src.text.slice(0, 220)}
+                        {src.text.length > 220 ? '…' : ''}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ol>

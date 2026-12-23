@@ -170,6 +170,7 @@ class StreamTest(unittest.TestCase):
         meta = events[0][1]
         self.assertEqual(len(meta["sources"]), 3)
         self.assertTrue(meta["stream"])
+        self.assertTrue(meta["sources"][0]["text"])   # 依据卡片带原文摘录
         deltas = [d["text"] for e, d in events if e == "delta"]
         full = "".join(deltas)
         self.assertTrue(full.startswith("".join(MOCK_CHUNKS)))

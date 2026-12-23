@@ -1,6 +1,6 @@
 # ProjectQA_RAG 控制台（React + TypeScript + Vite）
 
-`src/web_ui.py` 的零依赖网页已经够演示；`web/` 是另一份 **React 19 + TypeScript 7 + Vite 8** 实现，用来把同一套 `/ask/stream`（SSE）与 `/ask`（三路对比）接口接到组件化前端上：类型化的事件回调、可中止的流式请求、检索策略切换、示例问题、回答复制、最近提问与清空（localStorage）、依据 top-3 与 TF-IDF / BM25 / 融合三路对比表。
+`src/web_ui.py` 的零依赖网页已经够演示；`web/` 是另一份 **React 19 + TypeScript 7 + Vite 8** 实现，用来把同一套 `/ask/stream`（SSE）与 `/ask`（三路对比）接口接到组件化前端上：类型化的事件回调、可中止的流式请求、检索策略切换、示例问题、回答复制、最近提问与清空（localStorage）、依据 top-3（含原文摘录）与 TF-IDF / BM25 / 融合三路对比表。
 
 ## 运行
 
@@ -19,7 +19,7 @@ npm run build
 |---|---|
 | `src/api.ts` | `streamAsk()`（fetch + ReadableStream 解析 `meta → delta → done` 事件帧，`AbortController` 可中止）、`askOnce()`、`parseSseBlock()`、六种检索策略常量 |
 | `src/types.ts` | `AskMeta` / `AskDone` / `AskResult` / `SourceRef` 接口 |
-| `src/App.tsx` | 策略选择、示例问题、流式提问 / 一次性提问 / 停止、流式回答与光标、复制回答、依据列表、三路对比表、最近 10 条历史与清空 |
+| `src/App.tsx` | 策略选择、示例问题、流式提问 / 一次性提问 / 停止、流式回答与光标、复制回答、依据列表（文件/小节/原文摘录/score）、三路对比表、最近 10 条历史与清空 |
 | `vite.config.ts` | 开发代理 `/ask* → http://127.0.0.1:8765` |
 
 ## 2026-12-19 实测
@@ -30,7 +30,8 @@ npm run build
 ## 2026-12-23 更新
 
 - 增加示例问题快捷按钮、回答复制按钮、最近提问清空；
-- `npm run build`：`tsc --noEmit` 通过，Vite 打包 `dist/index.html` + `assets/index-*.css`（3.59 kB / gzip 1.26 kB）+ `assets/index-*.js`（226.65 kB / gzip 71.35 kB）成功。
+- 流式 `meta.sources` 补 400 字原文摘录，控制台依据列表展示前 220 字（修复一次性提问依据缺少序号的问题）；
+- `npm run build`：`tsc --noEmit` 通过，Vite 打包 `dist/index.html` + `assets/index-DSyBD2kF.css`（3.75 kB / gzip 1.31 kB）+ `assets/index-CW7_691J.js`（226.78 kB / gzip 71.40 kB）；`src/test_stream.py` 7 条单测通过。
 
 ## 边界
 

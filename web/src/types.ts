@@ -3,6 +3,7 @@ export interface SourceRef {
   source: string;
   crumb: string;
   score: number;
+  text?: string;
 }
 
 export interface AskMeta {
