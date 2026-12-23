@@ -161,7 +161,7 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "query_banana_db",
-            "description": "查询香蕉数据集 SQLite（104张图、104个框）。回答各类框数占比、面积分位、阈值敏感度、各类面积均值、超过0.92的框数量、问题图清单等数字时调用。问具体有几张/几个时优先用 count_above_threshold。参数 intent 用意图名，或把原问题放进 question。",
+            "description": "查询香蕉数据集 SQLite（旧库 data/banana.db：104 张图、104 个框，是 104 张自采库的历史快照，不代表当前 923 张数据集现状）。回答各类框数占比、面积分位、阈值敏感度、各类面积均值、超过0.92的框数量、问题图清单等数字时调用。问具体有几张/几个时优先用 count_above_threshold。参数 intent 用意图名，或把原问题放进 question。",
             "parameters": {
                 "type": "object",
                 "properties": {

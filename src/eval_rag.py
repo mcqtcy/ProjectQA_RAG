@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """检索效果评测：python eval_rag.py [--mode bm25|tfidf] [--k 3] [--verbose]
 
-20 条问题，每条标了"该命中哪些文件"和"答案里必须出现的字符串"，算两种指标：
+questions.jsonl 当前 92 条问题（历史从 20 条扩到 40 条，2026-12-23 再扩到 92 条），每条标了"该命中哪些文件"和"答案里必须出现的字符串"，算两种指标：
 - 文档命中 Doc@k：top-k 里有切片来自预期文件 —— 说明检索找对地方了
 - 答案命中 Ans@k：top-k 里有切片同时是预期文件、又包含关键词 —— 说明找到能回答的那段
 只要 Ans 不达标，后面接多好的模型都白搭，所以先量这个。
@@ -64,6 +64,8 @@ def main():
     ap.add_argument("--compare", action="store_true", help="两种打分方式一起跑")
     ap.add_argument("--vec", action="store_true", help="并入向量与 BM25+向量 两路（需先建 vectors.json）")
     ap.add_argument("--rerank", action="store_true", help="并入结构重排一路（列举问句提升表格切片）")
+    ap.add_argument("--rrf", action="store_true", help="并入 BM25+TF-IDF+向量 三路 RRF（需先建 vectors.json）")
+    ap.add_argument("--expand", action="store_true", help="并入同义扩展+结构重排一路")
     args = ap.parse_args()
 
     idx = load_index(INDEX)
@@ -76,18 +78,25 @@ def main():
 
     modes = ["tfidf", "bm25", "hybrid"] if args.compare else [args.mode]
     searchers = {}
+    store = None
     if args.rerank:
         from rerank import rerank
         searchers["rerank"] = lambda i, q, k: rerank(i, q, k)
         modes = modes + ["rerank"]
-    if args.vec:
-        from vector_search import load_vectors, search_fused, search_vec
-        store = load_vectors()
-        searchers = {
-            "vec": lambda i, q, k: search_vec(i, q, k, store),
-            "vec-fused": lambda i, q, k: search_fused(i, q, k, store),
-        }
-        modes = modes + ["vec", "vec-fused"]
+    if args.expand:
+        from rerank import rerank
+        from query_expand import expand_query
+        searchers["rerank+expand"] = lambda i, q, k: rerank(i, expand_query(q), k)
+        modes = modes + ["rerank+expand"]
+    if args.vec or args.rrf:
+        from vector_search import load_vectors, search_fused, search_vec, search_rrf
+        store = store or load_vectors()
+        searchers["vec"] = lambda i, q, k: search_vec(i, q, k, store)
+        searchers["vec-fused"] = lambda i, q, k: search_fused(i, q, k, store)
+        searchers["rrf"] = lambda i, q, k: search_rrf(i, q, k, store)
+        modes = modes + ["vec", "vec-fused", "rrf"]
+        if args.rrf:
+            print("RRF 参数：pool=50，rrf_k=60（只看名次，不调任何单条权重）")
     print("切片 %d 条 ｜ 问题 %d 条 ｜ top-%d\n" % (idx["meta"]["chunks"], len(rows), args.k))
 
     results = []

@@ -2,7 +2,7 @@
 
 ## 测试分层与数量
 
-CourseHub 共三层自动化测试：JUnit 5 单元测试 32 条（MD5UtilTest 9、MenuAuthorizationFilterTest 5、CourseTimeConflictTest 5、UserServiceImplTest 10、CourseControllerEnrollmentTest 3）；pytest + requests 接口自动化 13 条；Playwright + pytest UI 自动化 9 条。三层合计 54 条，形成单元、接口、UI 的金字塔结构。
+CourseHub 共三层自动化测试：JUnit 5 单元测试 76 条（14 个测试类：MD5UtilTest 9、UserServiceImplTest 10、MenuAuthorizationFilterTest 5、MenuAuthorizationFilterEnrollAccessTest 5、CourseTimeConflictTest 5、CourseControllerEnrollmentTest 3、EnrollPolicyTest 8、EnrollApplyStateMachineTest 5、IntegrationSignerTest 6、OutboxPolicyTest 7、PasswordUtilTest 3、ButtonPermissionCatalogTest 3、OutboxClaimServiceTest 3、OutboxDispatcherTest 4）；pytest + requests 接口自动化 34 条；Playwright + pytest UI 自动化 9 条。三层合计 119 条，形成单元、接口、UI 的金字塔结构。
 
 ## 环境与隔离
 

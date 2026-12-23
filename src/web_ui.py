@@ -21,7 +21,8 @@ from urllib.parse import parse_qs, urlparse
 sys.stdout.reconfigure(encoding="utf-8")
 
 from rag_core import load_index, search
-from ask import INDEX, TOP_K, build_context, call_llm, call_llm_stream
+from ask import INDEX, TOP_K, build_context, call_llm, call_llm_stream, refusal_text
+from guard import should_refuse
 from agent.run_log import record as record_run, read as read_runs, summary as summarize_runs
 from metrics import METRICS
 try:
@@ -45,6 +46,8 @@ MODES = (
     ("bm25", "BM25"),
     ("vec", "向量（余弦）"),
     ("fused", "融合+向量"),
+    ("rrf", "三路 RRF"),
+    ("expanded", "同义扩展+重排"),
 )
 
 PAGE = """<!DOCTYPE html>
@@ -137,6 +140,8 @@ code{font-size:12px;color:var(--text-2);word-break:break-all}
       <option value="bm25">BM25</option>
       <option value="vec">向量（余弦）</option>
       <option value="fused">融合+向量</option>
+<option value="rrf">三路 RRF</option>
+<option value="expanded">同义扩展+重排</option>
     </select>
     <button id="go">提问</button>
     <button id="go-stream" style="background:#eef3ff;color:#3b6fed;border:1px solid #dbe6ff" onclick="askStream(document.getElementById('q').value)">流式</button>
@@ -151,7 +156,7 @@ code{font-size:12px;color:var(--text-2);word-break:break-all}
   </div>
   <div id="page-agent" style="display:none">
   <h1>Mini Agent · 跨源多步任务规划案例</h1>
-  <div class="sub">标准 Function Calling 多轮工具调用 · fact_guard 确定性防幻觉护栏 · 11 条异常兜底与护栏单测全通过（v2 结果级核验）</div>
+  <div class="sub">标准 Function Calling 多轮工具调用 · fact_guard 确定性防幻觉护栏 · 12 条异常兜底与护栏单测全通过（v2 结果级核验）</div>
   <div class="card">
     <h2>典型复合问题 <span class="tag">跨源：数据库 + 文档</span></h2>
     <div class="answer">香蕉数据集里按 0.92 阈值有多少张超大框？为什么要把默认 0.80 阈值调到 0.92 而不是 0.90？</div>
@@ -160,7 +165,7 @@ code{font-size:12px;color:var(--text-2);word-break:break-all}
     <h2>多轮工具调用轨迹 <span class="tag ok">fact_guard 校验通过</span></h2>
     <div class="hit"><span class="src">第 1 轮 · query_banana_db</span><span class="score">SELECT COUNT(DISTINCT image_name) FROM boxes WHERE (w * h) &gt; 0.92</span><div class="txt">返回：8 张（先拿数据库真实数字，杜绝模型凭空编造）</div></div>
     <div class="hit"><span class="src">第 2 轮 · search_docs</span><span class="score">query: "阈值校准 0.92 0.90 0.80"</span><div class="txt">命中 banana_数据分析报告.md / banana_质检报告.md：默认 0.80 报 24 张（23.1%），面积中位数 0.727、P90 0.847；0.90 与 0.92 均为 8 张（7.7%），取 0.92 留出余量。</div></div>
-    <div class="hit"><span class="src">第 3 轮 · 汇总交付</span><span class="score">护栏核验：query_banana_db + search_docs 均在轨迹中</span><div class="txt">输出最终答案并标注工具来源；若跳过工具直接声称数据库数字，fact_guard 在当轮拦截并打回补查（见 src/agent/test_agent_guard.py 11 条单测）。</div></div>
+    <div class="hit"><span class="src">第 3 轮 · 汇总交付</span><span class="score">护栏核验：query_banana_db + search_docs 均在轨迹中</span><div class="txt">输出最终答案并标注工具来源；若跳过工具直接声称数据库数字，fact_guard 在当轮拦截并打回补查（见 src/agent/test_agent_guard.py 12 条单测）。</div></div>
   </div>
   </div>
   <div id="page-runs" style="display:none">
@@ -351,7 +356,7 @@ RUNS_PAGE = PAGE.replace('<div class="nav"><a class="on" id="nav-ask"', '<div cl
 
 
 def brief(hits):
-    return [{"source": c["source"], "crumb": c["crumb"],
+    return [{"slice_id": c["id"], "source": c["source"], "crumb": c["crumb"],
              "text": c["text"], "score": s} for s, c in hits]
 
 
@@ -365,6 +370,20 @@ def retrieve(idx, q, mode):
         except Exception as e:
             warning = "向量通道不可用（%s），已回退融合检索。" % str(e)[:100]
             mode = "hybrid"
+    if mode == "rrf":
+        try:
+            from vector_search import search_rrf, load_vectors
+            return search_rrf(idx, q, TOP_K, load_vectors()), "三路 RRF", warning
+        except Exception as e:
+            warning = "向量通道不可用（%s），已回退融合检索。" % str(e)[:100]
+            mode = "hybrid"
+    if mode == "expanded":
+        try:
+            from query_expand import expand_query
+            return search(idx, expand_query(q), TOP_K, "rerank"), "同义扩展+重排", warning
+        except Exception as e:
+            warning = "同义扩展不可用（%s），已回退重排检索。" % str(e)[:100]
+            mode = "rerank"
     if mode == "vec":
         try:
             from vector_search import search_vec, load_vectors
@@ -570,20 +589,23 @@ class Handler(BaseHTTPRequestHandler):
                 "hybrid": brief(search(idx, q, TOP_K, "hybrid")),
             },
         }
-        if not hits:
-            result["answer"] = "没有检索到相关内容。换个说法，或者确认文档里确实有写。"
-            finish(result, "empty", result["answer"])
+        refused, why, ev = should_refuse(idx, q, hits)
+        if refused:
+            result["refused"] = {"reason": why, "coverage": round(ev.get("coverage", 0.0), 4)}
+            result["selected"] = []
+            result["answer"] = refusal_text(why, ev)
+            finish(result, "refused", result["answer"])
             return
         ctx = build_context(hits)
         out = call_llm(q, ctx)
         if out:
             result["answer"] = out + "\n\n依据：" + "\n".join(
-                "%d. %s > %s" % (i, c["source"], c["crumb"])
+                "%d. [S%d] 切片#%d · %s > %s" % (i, i, c["id"], c["source"], c["crumb"])
                 for i, (_, c) in enumerate(hits, 1))
         else:
             result["answer"] = "【未接模型，以下为原文片段】\n\n" + "\n\n".join(
-                "【%s > %s】\n%s" % (c["source"], c["crumb"], c["text"][:400])
-                for _, c in hits)
+                "【S%d 切片#%d · %s > %s】\n%s" % (i, c["id"], c["source"], c["crumb"], c["text"][:400])
+                for i, (_, c) in enumerate(hits, 1))
         finish(result, "ok", result["answer"])
 
     def _sse(self, event, obj):
@@ -622,9 +644,11 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "索引不可用（%s），请先运行 python build_index.py" % str(e)[:80]})
             return
         hits, label, warning = retrieve(idx, q, mode)
-        sources = [{"n": i, "source": c["source"], "crumb": c["crumb"],
-                    "score": round(score, 4)}
-                   for i, (score, c) in enumerate(hits, 1)]
+        refused, why, ev = should_refuse(idx, q, hits)
+        sources = [] if refused else [
+            {"n": i, "slice_id": c["id"], "source": c["source"], "crumb": c["crumb"],
+             "score": round(score, 4)}
+            for i, (score, c) in enumerate(hits, 1)]
 
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -647,15 +671,15 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self._sse("meta", {"question": q, "mode": label, "sources": sources,
                                "stream": True, "warning": warning})
-            if not hits:
-                text = "没有检索到相关内容。换个说法，或者确认文档里确实有写。"
+            if refused:
+                text = refusal_text(why, ev)
                 self._sse("delta", {"text": text})
-                finish(text, "empty", "none")
+                finish(text, "refused", "none")
                 return
 
             ctx = build_context(hits)
             citations = "\n\n依据：\n" + "\n".join(
-                "%d. %s > %s" % (i, c["source"], c["crumb"])
+                "%d. [S%d] 切片#%d · %s > %s" % (i, i, c["id"], c["source"], c["crumb"])
                 for i, (_, c) in enumerate(hits, 1))
             parts = []
             for piece in call_llm_stream(q, ctx):
@@ -666,8 +690,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 generator, status = "extractive", "ok"
                 fallback = "【未接模型或模型暂不可用，以下为原文片段】" + "\n\n" + "\n\n".join(
-                    "【%s > %s】\n%s" % (c["source"], c["crumb"], c["text"][:400])
-                    for _, c in hits)
+                    "【S%d 切片#%d · %s > %s】\n%s" % (i, c["id"], c["source"], c["crumb"], c["text"][:400])
+                    for i, (_, c) in enumerate(hits, 1))
                 for i in range(0, len(fallback), 48):
                     chunk = fallback[i:i + 48]
                     parts.append(chunk)

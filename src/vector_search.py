@@ -23,7 +23,7 @@ import urllib.error
 import urllib.request
 
 from ask import load_cfg
-from rag_core import load_index, search
+from rag_core import load_index, search, query_tokens, _bm25, _tfidf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 INDEX = os.path.join(HERE, "index.json")
@@ -159,6 +159,29 @@ def search_fused(index, query, k=3, store=None):
     return scored[:k]
 
 
+def search_rrf(index, query, k=3, store=None, pool=50, rrf_k=60):
+    """RRF（Reciprocal Rank Fusion）：BM25 + TF-IDF + 向量三路按名次融合。
+
+    score = Σ 1 / (rrf_k + rank)，只看各路名次、不看原始分数量纲，
+    避免 BM25 十几分和余弦 0.5 直接相加时被量纲大的那路吃掉。
+    """
+    store = store or load_vectors()
+    qvec = _query_vector(query, store)
+    qt = query_tokens(query)
+    channels = (
+        _bm25(index, qt, pool),
+        _tfidf(index, qt, pool),
+        _cosine_top(index, qvec, store, pool),
+    )
+    fused = {}
+    for res in channels:
+        for rank, (_, c) in enumerate(res, 1):
+            slot = fused.setdefault(c["id"], {"c": c, "s": 0.0})
+            slot["s"] += 1.0 / (rrf_k + rank)
+    scored = sorted(((v["s"], v["c"]) for v in fused.values()), key=lambda x: -x[0])
+    return scored[:k]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", action="store_true", help="建向量库")
@@ -177,7 +200,8 @@ def main():
     store = load_vectors()
     print("查询：%s\n" % args.query)
     for tag, res in (("向量", _cosine_top(index, _norm(embed([args.query], store["model"])[0][0]), store, args.k)),
-                     ("BM25+向量", search_fused(index, args.query, args.k, store))):
+                     ("BM25+向量", search_fused(index, args.query, args.k, store)),
+                     ("三路 RRF", search_rrf(index, args.query, args.k, store))):
         print("== %s top-%d ==" % (tag, args.k))
         for s, c in res:
             print("  %.4f  %s ｜ %s ｜ %s" % (s, c["source"], c["crumb"], c["text"][:50].replace("\n", " ")))

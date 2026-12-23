@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 
 from rag_core import load_index, search
+from guard import should_refuse
 
 try:
     import gateway as _gateway
@@ -32,20 +33,38 @@ MAX_CTX_CHARS = 2400
 SYSTEM = (
     "你是项目文档问答助手。只能依据给出的资料回答，不能凭常识补充。"
     "资料里没有的就说“文档里没有写”，不要猜。"
-    "回答要具体到数字和结论，并在句末用【文件名 > 小节】标注依据。"
+    "回答要具体到数字和结论，并在句末用资料块前的切片编号（如 [S1]）标注依据，"
+    "每个结论都要能对应到具体切片，不能只写文件名。"
 )
 
 
 def build_context(hits):
+    """带切片编号的上下文：每个块前标 [S1 切片#id]，模型引用编号即可回溯到具体切片。"""
     parts = []
     used = 0
-    for score, c in hits:
-        block = "【%s > %s】\n%s" % (c["source"], c["crumb"], c["text"])
+    for i, (score, c) in enumerate(hits, 1):
+        block = "[S%d 切片#%d] %s > %s\n%s" % (i, c["id"], c["source"], c["crumb"], c["text"])
         if used + len(block) > MAX_CTX_CHARS:
             break
         parts.append(block)
         used += len(block)
     return "\n\n".join(parts)
+
+
+def source_lines(hits, show_scores=True):
+    """切片级出处清单：编号、切片 id、文件、小节、分数。"""
+    lines = []
+    for i, (score, c) in enumerate(hits, 1):
+        head = "%d. [S%d] 切片#%d · %s > %s" % (i, i, c["id"], c["source"], c["crumb"])
+        if show_scores:
+            head += "   (相似度 %.3f)" % score
+        lines.append(head)
+    return lines
+
+
+def refusal_text(reason, ev):
+    return ("文档里没有找到足够依据回答这个问题，换个说法试试，或者确认这个问题在文档里确实有写。\n"
+            "（拒答原因：%s；证据覆盖度 %.2f）" % (reason, ev.get("coverage", 0.0)))
 
 
 def load_cfg():
@@ -194,11 +213,12 @@ def call_llm_stream(question, context):
             return
 
 
-def answer(question, k=TOP_K, show_scores=True):
+def answer(question, k=TOP_K, show_scores=True, mode="hybrid"):
     idx = load_index(INDEX)
-    hits = search(idx, question, k)
-    if not hits:
-        return "没有检索到相关内容。换个说法，或者确认这个问题在文档里确实有写。"
+    hits = search(idx, question, k, mode=mode)
+    refused, reason, ev = should_refuse(idx, question, hits)
+    if refused:
+        return refusal_text(reason, ev)
 
     ctx = build_context(hits)
     out = call_llm(question, ctx)
@@ -213,7 +233,7 @@ def answer(question, k=TOP_K, show_scores=True):
 
     lines.append("依据：")
     for i, (score, c) in enumerate(hits, 1):
-        head = "%d. %s > %s" % (i, c["source"], c["crumb"])
+        head = "%d. [S%d] 切片#%d · %s > %s" % (i, i, c["id"], c["source"], c["crumb"])
         if show_scores:
             head += "   (相似度 %.3f)" % score
         lines.append(head)
@@ -230,7 +250,7 @@ def main():
         print('用法：python ask.py "你的问题"')
         return
     print("问：%s\n" % q)
-    print(answer(q))
+    print(answer(q, mode="rerank"))
 
 
 if __name__ == "__main__":
