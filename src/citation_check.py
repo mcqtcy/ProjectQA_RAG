@@ -45,11 +45,17 @@ def nums(text):
     return [m.group(0) for m in NUM_RE.finditer(text or "")]
 
 
-def verify(report, sources):
+def verify(report, sources, by_id=None):
+    """by_id 为 {切片id: 原文}；detail 带 slices（切片级引用）时只核对这些切片，
+    没有 slices 字段的旧报告仍按文件级出处核对，兼容旧数据。"""
     rows = []
     for d in report["detail"]:
         top = d.get("top") or []
-        evidence = "\n".join(sources.get(f, "") for f in top)
+        cited_slices = d.get("slices") or []
+        if cited_slices and by_id is not None:
+            evidence = "\n".join(by_id.get(int(s), "") for s in cited_slices)
+        else:
+            evidence = "\n".join(sources.get(f, "") for f in top)
         ans = d.get("answer", "")
         ans_nums = nums(ans)
         # 数字去掉尾随 % 后两种写法都认（0.92 与 92% 不同，不互换）
@@ -59,7 +65,8 @@ def verify(report, sources):
         refuse_with_num = bool(d.get("abstained")) and bool(ans_nums)
         rows.append({
             "id": d.get("id"), "q": d.get("q"), "type": d.get("type"),
-            "top": top, "n_nums": len(ans_nums), "hit": hit, "miss": miss,
+            "top": top, "slices": cited_slices, "slice_level": bool(cited_slices and by_id is not None),
+            "n_nums": len(ans_nums), "hit": hit, "miss": miss,
             "missing_files": missing_files, "refuse_with_num": refuse_with_num,
         })
     return rows
@@ -87,7 +94,8 @@ def build_md(rows, src):
          "| 数字全部可溯源 | %d（%.1f%%） |" % (len(clean), 100.0 * len(clean) / len(with_num) if with_num else 0),
          "| 存在无出处数字 | %d |" % len(bad),
          "| 出处文件缺失 | %d |" % len(file_bad),
-         "| 拒答却给数字 | %d |" % len(refuse_bad), "",
+         "| 拒答却给数字 | %d |" % len(refuse_bad),
+         "| 切片级引用条数 | %d |" % sum(1 for r in rows if r.get("slice_level")), "",
          "## 二、无出处数字逐条", ""]
     if bad:
         L += ["| 编号 | 问题 | 出处文件 | 无出处数字 |", "|---|---|---|---|"]
@@ -153,6 +161,11 @@ def _load(path):
     return {k: "\n".join(v) for k, v in groups.items()}
 
 
+def _load_slices(path):
+    """切片 id -> 原文。"""
+    return {int(c["id"]): c["text"] for c in json.load(open(path, encoding="utf-8"))["chunks"]}
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description="答案数字溯源校验（纯标准库）")
@@ -166,7 +179,8 @@ def main():
 
     doc = json.load(open(args.report, encoding="utf-8"))
     sources = _load(args.index)
-    rows = verify(doc, sources)
+    by_id = _load_slices(args.index)
+    rows = verify(doc, sources, by_id)
     with_num = [r for r in rows if r["n_nums"]]
     bad = [r for r in with_num if r["miss"]]
     print("=" * 52)
