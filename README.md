@@ -248,7 +248,7 @@ cd src && python -m unittest test_stream.py -v     # 7 条离线单测（假上�
 
 ## React + TypeScript 控制台（`web/`，2026-12-19 补充）
 
-`web/` 是 `src/web_ui.py` 之外的组件化前端实现：React 19 + TypeScript 7 + Vite 8，调用同一套 `/ask/stream`（SSE：`meta → delta → done`，`fetch` + `ReadableStream` 手动解析事件帧，`AbortController` 可中止）与 `/ask`（一次性回答 + TF-IDF / BM25 / 融合三路 top-3 对比表），带六种检索策略切换、依据分数展示与最近 10 条历史（localStorage）。类型定义在 `src/types.ts`，请求层在 `src/api.ts`，界面在 `src/App.tsx`。
+`web/` 是 `src/web_ui.py` 之外的组件化前端实现：React 19 + TypeScript 7 + Vite 8，调用同一套 `/ask/stream`（SSE：`meta → delta → done`，`fetch` + `ReadableStream` 手动解析事件帧，`AbortController` 可中止）与 `/ask`（一次性回答 + TF-IDF / BM25 / 融合三路 top-3 对比表），带六种检索策略切换、依据原文摘录与分数展示、示例问题、回答复制、最近 10 条历史与清空（localStorage）。类型定义在 `src/types.ts`，请求层在 `src/api.ts`，界面在 `src/App.tsx`。
 
 ```bash
 cd src && python web_ui.py        # 终端 1：后端 127.0.0.1:8765
@@ -256,7 +256,7 @@ cd web && npm install && npm run dev   # 终端 2：5173，/ask 代理到 8765
 npm run build                     # tsc --noEmit && vite build
 ```
 
-2026-12-19 实测：`npm run build` 通过（`dist/assets/index-*.js` 225.63 kB / gzip 70.98 kB）；浏览器联调「为什么把阈值从0.80调到0.92」流式 157 ms 收到 meta（3 条依据）+ delta + done（generator: extractive，1000 字），一次性提问 319 ms 并出三路对比表。2026-12-23 补示例问题快捷按钮、回答复制与最近提问清空，重新构建 `index-*.js` 226.65 kB / gzip 71.35 kB。边界：不重复实现 `/runs` 看板；未接密钥时仍是原文片段降级。详见 [web/README.md](web/README.md)。
+2026-12-19 实测：`npm run build` 通过（`dist/assets/index-*.js` 225.63 kB / gzip 70.98 kB）；浏览器联调「为什么把阈值从0.80调到0.92」流式 157 ms 收到 meta（3 条依据）+ delta + done（generator: extractive，1000 字），一次性提问 319 ms 并出三路对比表。2026-12-23 补示例问题快捷按钮、回答复制、最近提问清空，并给流式依据补原文摘录，重新构建 `index-*.js` 226.78 kB / gzip 71.40 kB，流式测试 7 条通过。边界：不重复实现 `/runs` 看板；未接密钥时仍是原文片段降级。详见 [web/README.md](web/README.md)。
 
 ## 运行看板
 
