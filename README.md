@@ -6,6 +6,8 @@
 
 把三个项目的 13 份 Markdown 文档（128 条切片）做成可检索的知识库。问「为什么把阈值从 0.80 调到 0.92」，返回原文段落并标注出处（文件 > 小节），而不是让模型凭印象回答。
 
+> 语料为 104 张阶段的文档快照（阈值 0.92）；香蕉项目当前已扩到 923 张、阈值 0.95，本仓库保留原快照以复现 92 条检索评测与历史对照。
+
 **检索层全部手写，零第三方依赖，纯 Python 标准库。**
 
 ## 2026-12-23 更新：92 条评测 + RRF + 同义扩展 + 切片级引用与拒答
@@ -254,7 +256,7 @@ cd web && npm install && npm run dev   # 终端 2：5173，/ask 代理到 8765
 npm run build                     # tsc --noEmit && vite build
 ```
 
-2026-12-19 实测：`npm run build` 通过（`dist/assets/index-*.js` 225.63 kB / gzip 70.98 kB）；浏览器联调「为什么把阈值从0.80调到0.92」流式 157 ms 收到 meta（3 条依据）+ delta + done（generator: extractive，1000 字），一次性提问 319 ms 并出三路对比表。边界：不重复实现 `/runs` 看板；未接密钥时仍是原文片段降级。详见 [web/README.md](web/README.md)。
+2026-12-19 实测：`npm run build` 通过（`dist/assets/index-*.js` 225.63 kB / gzip 70.98 kB）；浏览器联调「为什么把阈值从0.80调到0.92」流式 157 ms 收到 meta（3 条依据）+ delta + done（generator: extractive，1000 字），一次性提问 319 ms 并出三路对比表。2026-12-23 补示例问题快捷按钮、回答复制与最近提问清空，重新构建 `index-*.js` 226.65 kB / gzip 71.35 kB。边界：不重复实现 `/runs` 看板；未接密钥时仍是原文片段降级。详见 [web/README.md](web/README.md)。
 
 ## 运行看板
 

@@ -98,6 +98,45 @@ textarea {
   resize: vertical;
 }
 
+.examples {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+button.example {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border-color: #dbeafe;
+  color: #1d4ed8;
+}
+
+.sectionHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.sectionHead h2 {
+  margin: 0;
+}
+
+button.linkBtn {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+button.linkBtn:hover {
+  color: var(--danger);
+}
+
 .actions {
   display: flex;
   gap: 8px;
@@ -204,13 +243,35 @@ button.ghost {
   color: var(--warn);
 }
 
+.answerBlock {
+  margin-bottom: 12px;
+}
+
+.answerHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.answerLabel {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+button.mini {
+  padding: 3px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
 .answer {
   white-space: pre-wrap;
   word-break: break-word;
   font-family: inherit;
   font-size: 14px;
   line-height: 1.7;
-  margin: 0 0 12px;
+  margin: 0;
   background: #fafafa;
   border: 1px solid var(--border);
   border-radius: 8px;
