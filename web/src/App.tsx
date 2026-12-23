@@ -12,6 +12,7 @@ interface HistoryItem {
 }
 
 const HISTORY_KEY = 'qarag.console.history';
+const EXAMPLES = ['为什么把阈值从 0.80 调到 0.92？', '六条质检规则分别是什么？', 'CourseHub 登录鉴权流程是什么？'];
 
 function loadHistory(): HistoryItem[] {
   try {
@@ -35,6 +36,7 @@ export default function App() {
   const [doneInfo, setDoneInfo] = useState<AskDone | null>(null);
   const [compare, setCompare] = useState<AskResult | null>(null);
   const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
   const [history, setHistory] = useState<HistoryItem[]>(loadHistory);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -56,6 +58,19 @@ export default function App() {
     setDoneInfo(null);
     setCompare(null);
     setError('');
+    setCopied(false);
+  }
+
+  async function copyAnswer() {
+    if (!answer) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(answer);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setError('复制失败，请手动选择回答文本');
+    }
   }
 
   async function runStream() {
@@ -168,6 +183,19 @@ export default function App() {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void runStream();
             }}
           />
+          <div className="examples" aria-label="示例问题">
+            {EXAMPLES.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className="example"
+                disabled={busy !== 'idle'}
+                onClick={() => setQuestion(item)}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
 
           <div className="actions">
             <button type="button" className="primary" onClick={() => void runStream()} disabled={busy !== 'idle' || !question.trim()}>
@@ -184,7 +212,14 @@ export default function App() {
         </section>
 
         <aside className="card">
-          <h2>最近提问</h2>
+          <div className="sectionHead">
+            <h2>最近提问</h2>
+            {history.length > 0 && (
+              <button type="button" className="linkBtn" onClick={() => setHistory([])}>
+                清空
+              </button>
+            )}
+          </div>
           {history.length === 0 ? (
             <p className="muted">暂无记录</p>
           ) : (
@@ -226,10 +261,18 @@ export default function App() {
           {meta?.warning && <div className="warning">{meta.warning}</div>}
 
           {answer && (
-            <pre className="answer" aria-live="polite">
-              {answer}
-              {streaming && <span className="cursor">▍</span>}
-            </pre>
+            <div className="answerBlock">
+              <div className="answerHead">
+                <span className="answerLabel">回答</span>
+                <button type="button" className="mini" onClick={() => void copyAnswer()} disabled={streaming}>
+                  {copied ? '已复制' : '复制答案'}
+                </button>
+              </div>
+              <pre className="answer" aria-live="polite">
+                {answer}
+                {streaming && <span className="cursor">▍</span>}
+              </pre>
+            </div>
           )}
 
           {meta && meta.sources.length > 0 && (
