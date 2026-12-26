@@ -420,7 +420,7 @@ docs/anythingllm_对比实测.md  AnythingLLM Desktop v1.21.0 对香蕉 6 份文
 ---
 
 姜鸿鑫 · 黑龙江八一农垦大学 计算机科学与技术（2028 届）
-GitHub: github.com/mcqtcy · asdmdlbjn21@163.com
+GitHub: https://github.com/mcqtcy · asdmdlbjn21@163.com
 
 
 ## 运维与监控（2026-12-16 补充）
