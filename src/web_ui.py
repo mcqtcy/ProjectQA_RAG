@@ -319,8 +319,14 @@ function askStream(q){
       acc+=obj.text;answerEl.textContent=acc;
     }else if(ev==='done'){
       resetBtn();
-      noteEl.textContent='来源：'+(obj.generator==='llm'?'大模型流式生成':(obj.generator==='extractive'?'抽取式原文片段（未接模型或模型不可用）':'未命中'))+
-        ' · 共 '+obj.chars+' 字 · 首段 '+(firstMs===null?'—':firstMs+'ms')+' · 总耗时 '+obj.elapsed_ms+'ms';
+      if(obj.status==='refused'){
+        titleEl.innerHTML='已拒答 <span class="tag">'+esc(obj.reason||'覆盖度不足')+'</span>';
+        noteEl.textContent='拒答 · 未返回依据 · 覆盖度 '+(obj.coverage==null?'—':obj.coverage)+
+          ' · 共 '+obj.chars+' 字 · 总耗时 '+obj.elapsed_ms+'ms';
+      }else{
+        noteEl.textContent='来源：'+(obj.generator==='llm'?'大模型流式生成':(obj.generator==='extractive'?'抽取式原文片段（未接模型或模型不可用）':'未命中'))+
+          ' · 共 '+obj.chars+' 字 · 首段 '+(firstMs===null?'—':firstMs+'ms')+' · 总耗时 '+obj.elapsed_ms+'ms';
+      }
     }
   }
   fetch('/ask/stream',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'q='+encodeURIComponent(q)+'&mode='+encodeURIComponent(mode)})
@@ -593,6 +599,8 @@ class Handler(BaseHTTPRequestHandler):
         if refused:
             result["refused"] = {"reason": why, "coverage": round(ev.get("coverage", 0.0), 4)}
             result["selected"] = []
+            result["compare"] = {"tfidf": [], "bm25": [], "hybrid": []}
+            result["evidence"] = []
             result["answer"] = refusal_text(why, ev)
             finish(result, "refused", result["answer"])
             return
@@ -645,6 +653,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         hits, label, warning = retrieve(idx, q, mode)
         refused, why, ev = should_refuse(idx, q, hits)
+        refusal_reason = why if refused else None
+        refusal_coverage = round(ev.get("coverage", 0.0), 4) if refused else None
         sources = [] if refused else [
             {"n": i, "slice_id": c["id"], "source": c["source"], "crumb": c["crumb"],
              "score": round(score, 4), "text": c["text"][:400]}
@@ -666,11 +676,14 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass  # 埋点写入失败（只读目录/磁盘满）不应打断回答
             self._sse("done", {"elapsed_ms": elapsed, "chars": len(text),
-                               "generator": generator})
+                               "generator": generator, "status": status,
+                               "reason": refusal_reason, "coverage": refusal_coverage})
 
         try:
             self._sse("meta", {"question": q, "mode": label, "sources": sources,
-                               "stream": True, "warning": warning})
+                               "stream": True, "warning": warning,
+                               "status": "refused" if refused else "ok",
+                               "reason": refusal_reason, "coverage": refusal_coverage})
             if refused:
                 text = refusal_text(why, ev)
                 self._sse("delta", {"text": text})
