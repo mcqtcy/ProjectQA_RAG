@@ -213,6 +213,57 @@ class StreamTest(unittest.TestCase):
         events = parse_events(text)
         self.assertEqual(events[0][1]["mode"], "融合（TF-IDF+BM25）")
 
+    def post_ask(self, q, mode="hybrid"):
+        data = urllib.parse.urlencode({"q": q, "mode": mode}).encode("utf-8")
+        req = urllib.request.Request(
+            self.base + "/ask", data=data, method="POST",
+            headers={"Content-Type": "application/x-www-form-urlencoded"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status, r.headers.get("Content-Type", ""), r.read().decode("utf-8")
+
+    def test_refusal_hides_evidence_on_both_endpoints(self):
+        """拒答时 /ask 与 /ask/stream 都不返回切片正文，且 status/reason/coverage 一致。"""
+        _, _, ok_text = self.post_ask("为什么把阈值从0.80调到0.92")
+        ok = json.loads(ok_text)
+        snippet = ok["selected"][0]["text"][:30]
+        self.assertTrue(snippet)
+
+        status, ct, ask_text = self.post_ask("Python的GIL是什么")
+        self.assertEqual(status, 200)
+        self.assertIn("application/json", ct)
+        d = json.loads(ask_text)
+        self.assertEqual(d["status"], "refused")
+        self.assertEqual(d["selected"], [])
+        self.assertEqual(d["compare"], {"tfidf": [], "bm25": [], "hybrid": []})
+        self.assertEqual(d["evidence"], [])
+        self.assertIn("reason", d["refused"])
+        self.assertIn("coverage", d["refused"])
+        self.assertNotIn(snippet, ask_text)
+
+        status, ct, stream_text = self.post("Python的GIL是什么")
+        self.assertEqual(status, 200)
+        self.assertIn("text/event-stream", ct)
+        events = parse_events(stream_text)
+        meta, done = events[0][1], events[-1][1]
+        self.assertEqual(meta["status"], "refused")
+        self.assertEqual(done["status"], "refused")
+        self.assertEqual(meta["reason"], done["reason"])
+        self.assertEqual(meta["coverage"], done["coverage"])
+        self.assertEqual(d["refused"]["reason"], meta["reason"])
+        self.assertEqual(d["refused"]["coverage"], meta["coverage"])
+        self.assertEqual(meta["sources"], [])
+        self.assertTrue("".join(x["text"] for e, x in events if e == "delta"))
+        self.assertNotIn(snippet, stream_text)
+
+    def test_ok_stream_has_status_and_null_refusal_fields(self):
+        status, ct, text = self.post("为什么把阈值从0.80调到0.92")
+        self.assertEqual(status, 200)
+        events = parse_events(text)
+        for ev in (events[0][1], events[-1][1]):
+            self.assertEqual(ev["status"], "ok")
+            self.assertIsNone(ev["reason"])
+            self.assertIsNone(ev["coverage"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
