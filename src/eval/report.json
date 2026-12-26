@@ -8,56 +8,56 @@
   "files": 13
  },
  "metrics": {
-  "n_answerable": 20,
-  "n_refuse": 6,
-  "full_hit": 18,
-  "avg_coverage": 0.925,
-  "strict_mean": 1.85,
-  "loose_mean": 1.9,
-  "agree": 25,
-  "kappa3": 0.7903,
-  "kappa2": 0.6486,
-  "refuse_ok": 6,
-  "avg_query_cover": 0.412,
-  "low_cover": 6,
-  "src_ok": 19,
-  "zero_result": 0
+  "n_answerable": 30,
+  "n_refuse": 10,
+  "full_hit": 28,
+  "avg_coverage": 0.95,
+  "strict_mean": 1.9,
+  "loose_mean": 1.9333,
+  "agree": 39,
+  "kappa3": 0.7938,
+  "kappa2": 0.6552,
+  "refuse_ok": 10,
+  "avg_query_cover": 0.3971,
+  "low_cover": 10,
+  "src_ok": 29,
+  "zero_result": 1
  },
  "sweep": [
   {
    "t": 0.1,
    "kill": 0,
-   "hold": 0
+   "hold": 1
   },
   {
    "t": 0.15,
    "kill": 0,
-   "hold": 2
+   "hold": 6
   },
   {
    "t": 0.2,
    "kill": 1,
-   "hold": 4
+   "hold": 8
   },
   {
    "t": 0.25,
-   "kill": 1,
-   "hold": 5
+   "kill": 2,
+   "hold": 9
   },
   {
    "t": 0.3,
-   "kill": 1,
-   "hold": 5
+   "kill": 4,
+   "hold": 9
   },
   {
    "t": 0.35,
-   "kill": 6,
-   "hold": 6
+   "kill": 10,
+   "hold": 10
   },
   {
    "t": 0.4,
-   "kill": 6,
-   "hold": 6
+   "kill": 10,
+   "hold": 10
   }
  ],
  "detail": [
@@ -481,6 +481,228 @@
    "top": [
     "banana_api.md"
    ],
+   "answer": ""
+  },
+  {
+   "id": "Q21",
+   "q": "标注时背景、托盘和手要不要框进去",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.231,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_标注规范.md"
+   ],
+   "answer": "- 只标香蕉果实本体，不标背景、托盘、手、阴影"
+  },
+  {
+   "id": "Q22",
+   "q": "默认阈值 0.80 下质检通过率是多少",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.6,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_测试用例.md"
+   ],
+   "answer": "TC-17 | 默认阈值 | `python label_audit.py Banana_Ripeness/dataset` | 104 图、24 张命中超大框、通过率 76.9% | 通过"
+  },
+  {
+   "id": "Q23",
+   "q": "阈值从 0.80 调到 0.92 后误报减少了多少",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.5,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_质检报告.md"
+   ],
+   "answer": "误报由 24 张降至 8 张，减少 67%；通过率 92.3%"
+  },
+  {
+   "id": "Q24",
+   "q": "剩余 8 张超大框复核后的结论是什么，怎么处理",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.25,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_质检报告.md"
+   ],
+   "answer": "处理：保留在训练集；复核结论：框本身准确，问题在采集端——拍摄距离过近，果实顶到画面边缘"
+  },
+  {
+   "id": "Q25",
+   "q": "六条质检规则里哪些是确定错误，哪些只是提示",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.769,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_audit-rules.md"
+   ],
+   "answer": "1、2、5 是确定的错误，报出来直接改就行；3、4、6 只是提示，必须人工看一眼再动手"
+  },
+  {
+   "id": "Q26",
+   "q": "血弹最核心的机制用一句话怎么说",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.333,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "bloodbullet_README.md"
+   ],
+   "answer": "> **开枪消耗玩家生命；击杀敌人才能回血"
+  },
+  {
+   "id": "Q27",
+   "q": "12 波和 15 波之后击杀回血分别打几折",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.727,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "bloodbullet_README.md"
+   ],
+   "answer": "** 12 波之后击杀回血打折（0.7 倍），15 波之后打到 0.45 倍"
+  },
+  {
+   "id": "Q28",
+   "q": "散弹和三连发分别打几发、每发多少伤害",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.556,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "bloodbullet_改动记录.md"
+   ],
+   "answer": "散弹 | 贴脸打，一次三发覆盖一片 | 3 发 × 60% 伤害，每侧偏 9°，**总消耗不变**（3 点，每发计 1 点）；三连发 | 一次押上双倍血，三发点射 | 3 发 × 90% 伤害，间隔 0.06s，**一次扣 6 点**（每发计 2 点）"
+  },
+  {
+   "id": "Q29",
+   "q": "0.9.2 一次升两级时第二个选择为什么会丢，怎么修",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.538,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "bloodbullet_改动记录.md"
+   ],
+   "answer": "3 | 一次升两级只弹一次三选一，第二级的选择被吞 | `add_xp()` 返回升级**级数**，调用处 `if add_xp(...)` 当布尔值用 | `open_upgrade(n)` 接收级数，多出来的排队 `pending_levelups`，选完自动补发下一轮"
+  },
+  {
+   "id": "Q30",
+   "q": "CourseHub 的 ExcelUtil 在哪些地方共用",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.286,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "coursehub_auth-flow.md"
+   ],
+   "answer": "`ExcelUtil` 包了 Apache POI，课程、学生、教师、成绩、日志五处共用："
+  },
+  {
+   "id": "R07",
+   "q": "这个项目的指导教师叫什么名字",
+   "type": "refuse",
+   "cov": 1.0,
+   "cover_q": 0.125,
+   "strict": 2,
+   "loose": 2,
+   "abstained": true,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "coursehub_database.md"
+   ],
+   "answer": ""
+  },
+  {
+   "id": "R08",
+   "q": "服务器的月租费用是多少",
+   "type": "refuse",
+   "cov": 1.0,
+   "cover_q": 0.125,
+   "strict": 2,
+   "loose": 2,
+   "abstained": true,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_测试用例.md"
+   ],
+   "answer": ""
+  },
+  {
+   "id": "R09",
+   "q": "把香蕉换成苹果以后模型准确率会是多少",
+   "type": "refuse",
+   "cov": 1.0,
+   "cover_q": 0.133,
+   "strict": 2,
+   "loose": 2,
+   "abstained": true,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_api.md"
+   ],
+   "answer": ""
+  },
+  {
+   "id": "R10",
+   "q": "作者在 GitHub 上有多少个粉丝",
+   "type": "refuse",
+   "cov": 1.0,
+   "cover_q": 0.0,
+   "strict": 2,
+   "loose": 2,
+   "abstained": true,
+   "miss": [],
+   "src_ok": true,
+   "top": [],
    "answer": ""
   }
  ]

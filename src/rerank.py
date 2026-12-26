@@ -17,12 +17,12 @@ agent 工具只要把 mode 换成 rerank 就能用，不必各自 import 本模�
     列举问句下表格切片分数乘 TABLE_BOOST 再重排。判据不使用
     questions.jsonl 的 kw，不是针对评测集调参。
 
-效果（旧 20 条评测集口径，历史对照；当前 92 条口径见 eval/retrieval_92_report.md）：
+效果（旧 20 条评测集口径，历史对照；当前 120 条口径见 eval/retrieval_120_report.md）：
     hybrid → rerank：Ans@3 95% → 100%，MRR 0.842 → 0.858，
     Doc@1 / Doc@3 / Ans@1 不下降，原已命中的 19 条一条未丢。
-    92 条口径下 rerank 的 Ans@3 89.1% → 90.2%、MRR 0.793 → 0.797，
+    120 条口径下 rerank 的 Ans@3 92.5% → 93.3%、MRR 0.828 → 0.835，
     Doc@1 / Doc@3 略有下降；主推 / 对外口径为「同义扩展 + 结构重排」
-    （Ans@3 92.4% / MRR 0.817），默认链路（命令行 / 网页）不启用扩展，
+    （Ans@3 95.0% / MRR 0.850），默认链路（命令行 / 网页）不启用扩展，
     只走 rerank，评测时用 --expand 才开扩展。
 
 边界：

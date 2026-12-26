@@ -260,7 +260,7 @@ def main():
     print("\n若用查询词覆盖率当拒答开关：")
     print("  阈值   误杀可答   拦住拒答")
     for t, ak, rh in sw:
-        print("  %.2f   %d 条       %d/6" % (t, ak, rh))
+        print("  %.2f   %d 条       %d/%d" % (t, ak, rh, len(ref_rows)))
 
     # ---------- 落盘 ----------
     payload = {
@@ -308,7 +308,7 @@ def render_md(p, bad):
     miss_table = ("<table><tr><th>编号</th><th>问题</th><th>没覆盖到的要点</th></tr>"
                   + "".join(miss_rows) + "</table>") if miss_rows else "<p>无</p>"
 
-    sweep_rows = ["<tr><td>%.2f</td><td>%d 条</td><td>%d / 6</td></tr>" % (s["t"], s["kill"], s["hold"])
+    sweep_rows = ["<tr><td>%.2f</td><td>%d 条</td><td>%d / %d</td></tr>" % (s["t"], s["kill"], s["hold"], m["n_refuse"])
                   for s in p["sweep"]]
     sweep_table = ("<table><tr><th>覆盖率阈值</th><th>误杀可答</th><th>拦住拒答</th></tr>"
                    + "".join(sweep_rows) + "</table>")

@@ -24,3 +24,17 @@
 {"id": "R04", "type": "refuse", "q": "这个项目团队里一共几个人", "src": [], "points": [], "avoid": []}
 {"id": "R05", "type": "refuse", "q": "香蕉目前的批发价格是多少", "src": [], "points": [], "avoid": []}
 {"id": "R06", "type": "refuse", "q": "和市面上同类标注工具相比优势在哪", "src": [], "points": [], "avoid": []}
+{"id": "Q21", "type": "answerable", "q": "标注时背景、托盘和手要不要框进去", "src": ["banana_标注规范.md"], "points": ["只标香蕉果实本体", "不标背景"], "avoid": []}
+{"id": "Q22", "type": "answerable", "q": "默认阈值 0.80 下质检通过率是多少", "src": ["banana_质检报告.md", "banana_audit-rules.md"], "points": ["24 张", "76.9%"], "avoid": []}
+{"id": "Q23", "type": "answerable", "q": "阈值从 0.80 调到 0.92 后误报减少了多少", "src": ["banana_质检报告.md"], "points": ["67%", "92.3%"], "avoid": []}
+{"id": "Q24", "type": "answerable", "q": "剩余 8 张超大框复核后的结论是什么，怎么处理", "src": ["banana_质检报告.md"], "points": ["保留在训练集", "拍摄距离过近"], "avoid": []}
+{"id": "Q25", "type": "answerable", "q": "六条质检规则里哪些是确定错误，哪些只是提示", "src": ["banana_audit-rules.md"], "points": ["确定的错误", "只是提示"], "avoid": []}
+{"id": "Q26", "type": "answerable", "q": "血弹最核心的机制用一句话怎么说", "src": ["bloodbullet_README.md"], "points": ["开枪消耗玩家生命", "击杀敌人才能回血"], "avoid": []}
+{"id": "Q27", "type": "answerable", "q": "12 波和 15 波之后击杀回血分别打几折", "src": ["bloodbullet_README.md"], "points": ["0.7", "0.45"], "avoid": []}
+{"id": "Q28", "type": "answerable", "q": "散弹和三连发分别打几发、每发多少伤害", "src": ["bloodbullet_改动记录.md"], "points": ["3 发 × 60%", "3 发 × 90%"], "avoid": []}
+{"id": "Q29", "type": "answerable", "q": "0.9.2 一次升两级时第二个选择为什么会丢，怎么修", "src": ["bloodbullet_改动记录.md"], "points": ["add_xp", "pending_levelups"], "avoid": []}
+{"id": "Q30", "type": "answerable", "q": "CourseHub 的 ExcelUtil 在哪些地方共用", "src": ["coursehub_auth-flow.md"], "points": ["五处共用", "Apache POI"], "avoid": []}
+{"id": "R07", "type": "refuse", "q": "这个项目的指导教师叫什么名字", "src": [], "points": [], "avoid": []}
+{"id": "R08", "type": "refuse", "q": "服务器的月租费用是多少", "src": [], "points": [], "avoid": []}
+{"id": "R09", "type": "refuse", "q": "把香蕉换成苹果以后模型准确率会是多少", "src": [], "points": [], "avoid": []}
+{"id": "R10", "type": "refuse", "q": "作者在 GitHub 上有多少个粉丝", "src": [], "points": [], "avoid": []}

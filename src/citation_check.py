@@ -2,7 +2,7 @@
 """
 citation_check.py —— 答案出处核验（纯标准库，不装任何依赖）
 
-背景：本项目 26 条答案级评测里，"依据落在预期文件"是 19/20（95%）。
+背景：本项目 40 条答案级评测里，"依据落在预期文件"是 29/30（96.7%）。
 但"依据文件对了"不等于"答案里每个数字都能在依据里找到"——A1 那条
 把 0.80 的占比说成 23.1%，出处文件对，数字却错位。本工具补这一层：
     逐条检查答案里的数字是否在它标注的依据切片原文中出现。
@@ -13,7 +13,7 @@ citation_check.py —— 答案出处核验（纯标准库，不装任何依赖�
     3 拒答不放数字   拒答类答案不应给出具体数字
 
 用法：
-    python citation_check.py                      # 核验 eval/report.json 的 26 条答案
+    python citation_check.py                      # 核验 eval/report.json 的 40 条答案
     python citation_check.py --report out.md
     python citation_check.py --selftest           # 内置样例验证三条规则能触发
 

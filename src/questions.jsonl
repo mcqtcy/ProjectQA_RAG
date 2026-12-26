@@ -40,7 +40,7 @@
 {"q": "D-006里P90不一致最后是怎么处理的", "src": ["banana_缺陷记录.md"], "kw": "0.847"}
 {"q": "valid 和 test 子集各有几张图", "src": ["banana_查询结果.md", "banana_项目说明.md"], "kw": "valid"}
 {"q": "四个类别各有多少个标注框", "src": ["banana_数据分析报告.md", "banana_查询结果.md"], "kw": "各 26"}
-{"q": "每张图平均有多少个标注框", "src": ["banana_数据分析报告.md", "banana_查询结果.md"], "kw": "1.00"}
+{"q": "每张图平均有多少个标注框", "src": ["banana_数据分析报告.md", "banana_查询结果.md", "banana_质检报告.md", "banana_项目说明.md"], "kw": "每图 1 个目标"}
 {"q": "框面积的最小值和最大值分别是多少", "src": ["banana_数据分析报告.md", "banana_查询结果.md"], "kw": "0.506"}
 {"q": "框面积的 P95 是多少", "src": ["banana_质检报告.md", "banana_数据分析报告.md", "banana_查询结果.md"], "kw": "0.983"}
 {"q": "阈值调到 0.85 时超大框会命中几张", "src": ["banana_质检报告.md", "banana_查询结果.md", "banana_数据分析报告.md"], "kw": "10"}
@@ -90,3 +90,31 @@
 {"q": "死亡归因的五条规则里优先级最高的是哪一个", "src": ["bloodbullet_README.md"], "kw": "弹药枯竭"}
 {"q": "被围杀这条归因规则是怎么判定的", "src": ["bloodbullet_README.md"], "kw": "3 秒"}
 {"q": "0.9.2 版本一共修了几个 bug", "src": ["bloodbullet_改动记录.md"], "kw": "5 个 bug"}
+{"q": "标注时背景、托盘和手要不要框进去", "src": ["banana_标注规范.md"], "kw": "只标香蕉果实本体"}
+{"q": "一张图里有多根香蕉应该画几个框", "src": ["banana_标注规范.md"], "kw": "画多个框"}
+{"q": "同一果实跨两个状态、实在拿不准时怎么判", "src": ["banana_标注规范.md"], "kw": "占比更大"}
+{"q": "修改类别定义前必须做什么", "src": ["banana_标注规范.md"], "kw": "升版本号"}
+{"q": "标注框能不能切掉果尖", "src": ["banana_标注规范.md"], "kw": "不切掉果尖"}
+{"q": "Java 服务的请求日志写到哪个文件，每条记录包含哪些字段", "src": ["banana_测试用例.md", "banana_api.md"], "kw": "requests.csv"}
+{"q": "Python 版推理服务的接口文档页面路径是什么", "src": ["banana_测试用例.md"], "kw": "/docs"}
+{"q": "并发 4 个健康检查请求的预期结果是什么", "src": ["banana_测试用例.md"], "kw": "全部返回 200"}
+{"q": "默认阈值 0.80 下质检通过率是多少", "src": ["banana_质检报告.md", "banana_audit-rules.md"], "kw": "76.9%"}
+{"q": "阈值从 0.80 调到 0.92 后误报减少了多少", "src": ["banana_质检报告.md"], "kw": "67%"}
+{"q": "剩余 8 张超大框复核后的结论是什么，怎么处理", "src": ["banana_质检报告.md"], "kw": "保留在训练集"}
+{"q": "六条质检规则里哪些是确定错误，哪些只是提示", "src": ["banana_audit-rules.md"], "kw": "确定的错误"}
+{"q": "rotten 类 AP50 为 0 的真实原因是什么", "src": ["banana_质检报告.md", "banana_项目说明.md"], "kw": "类别定义存在歧义"}
+{"q": "面积和类别相关带来的捷径风险怎么缓解", "src": ["banana_数据分析报告.md"], "kw": "统一拍摄距离"}
+{"q": "数据构图高度一致会带来什么泛化风险", "src": ["banana_数据分析报告.md"], "kw": "复杂背景"}
+{"q": "血弹最核心的机制用一句话怎么说", "src": ["bloodbullet_README.md"], "kw": "开枪消耗玩家生命"}
+{"q": "12 波和 15 波之后击杀回血分别打几折", "src": ["bloodbullet_README.md"], "kw": "0.45"}
+{"q": "冲锋者的生命值、速度和伤害是多少", "src": ["bloodbullet_README.md"], "kw": "430"}
+{"q": "死前 4 秒内吃到至少 3 发远程弹会归因为什么", "src": ["bloodbullet_README.md"], "kw": "火力压制"}
+{"q": "精英怪的经验倍率是多少", "src": ["bloodbullet_改动记录.md", "bloodbullet_README.md"], "kw": "ELITE_XP_MULT"}
+{"q": "血弹 0.9.3 新增了哪两个子弹形态", "src": ["bloodbullet_改动记录.md"], "kw": "散弹"}
+{"q": "散弹和三连发分别打几发、每发多少伤害", "src": ["bloodbullet_改动记录.md"], "kw": "3 发 × 60%"}
+{"q": "0.9.2 一次升两级时第二个选择为什么会丢，怎么修", "src": ["bloodbullet_改动记录.md"], "kw": "pending_levelups"}
+{"q": "0.9.2 点卡片选词条时为什么会误开一枪", "src": ["bloodbullet_改动记录.md"], "kw": "suppress_fire"}
+{"q": "血弹 0.9.3 试过哪些平衡调整但最后没采用", "src": ["bloodbullet_改动记录.md"], "kw": "清波回血"}
+{"q": "CourseHub 的 ExcelUtil 在哪些地方共用", "src": ["coursehub_auth-flow.md"], "kw": "五处共用"}
+{"q": "CourseHub 的 t_menu.url 承担了什么双重角色", "src": ["coursehub_database.md"], "kw": "权限标识"}
+{"q": "CourseHub 选课表联合主键插入冲突时后端怎么处理", "src": ["coursehub_database.md", "coursehub_auth-flow.md"], "kw": "DuplicateKeyException"}
