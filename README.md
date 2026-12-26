@@ -2,15 +2,25 @@
 
 ![CI](https://github.com/mcqtcy/ProjectQA_RAG/actions/workflows/ci.yml/badge.svg)
 
-> **English TL;DR** — A zero-dependency document QA system over 13 Markdown files (128 chunks): pure-stdlib Chinese bigram indexing, TF-IDF/BM25 dual recall with structural reranking, 26-answer evaluation (92.5% key-point coverage, weighted Kappa 0.79), citation checks, an SSE streaming answer endpoint (`POST /ask/stream`) with extractive fallback, guardrail tests and a six-step offline regression (~2s per run). Runs in GitHub Actions CI on push and weekly.
+> **English TL;DR** — A zero-dependency document QA system over 13 Markdown files (128 chunks): pure-stdlib Chinese bigram indexing, TF-IDF/BM25 dual recall with structural reranking, 120-question retrieval evaluation and 40-answer evaluation (95.0% key-point coverage, weighted Kappa 0.794), citation checks, an SSE streaming answer endpoint (`POST /ask/stream`) with extractive fallback, guardrail tests and a six-step offline regression (~2s per run). Runs in GitHub Actions CI on push and weekly.
 
 把三个项目的 13 份 Markdown 文档（128 条切片）做成可检索的知识库。问「为什么把阈值从 0.80 调到 0.92」，返回原文段落并标注出处（文件 > 小节），而不是让模型凭印象回答。
 
-> 语料为 2026-12-19 的项目文档快照：香蕉项目 104 张阶段（阈值 0.92，当前仓库已扩到 923 张、阈值 0.95），CourseHub 同期版本（密码存 MD5(明文 + 每用户独立 salt)、9 张表；当前 CourseHub 已改为 BCrypt 强度 10 + 老账号 MD5 懒升级、14 张表与按钮级权限）。本仓库保留快照以复现 92 条检索评测与历史对照，问答结果涉及这两个项目时以各自现行仓库为准（快照中的 CourseHub 三层测试为 JUnit 76 / 接口 34 / UI 9 = 119 条，现行口径为 78 / 38 / 9 = 125 条）。
+> 语料为 2026-12-19 的项目文档快照：香蕉项目 104 张阶段（阈值 0.92，当前仓库已扩到 923 张、阈值 0.95），CourseHub 同期版本（密码存 MD5(明文 + 每用户独立 salt)、9 张表；当前 CourseHub 已改为 BCrypt 强度 10 + 老账号 MD5 懒升级、14 张表与按钮级权限）。本仓库保留快照以复现 120 条检索评测与历史对照，问答结果涉及这两个项目时以各自现行仓库为准（快照中的 CourseHub 三层测试为 JUnit 76 / 接口 34 / UI 9 = 119 条，现行口径为 78 / 38 / 9 = 125 条）。
 
 **检索层全部手写，零第三方依赖，纯 Python 标准库。**
 
-## 2026-12-23 更新：92 条评测 + RRF + 同义扩展 + 切片级引用与拒答
+## 2026-12-26 更新：120 条检索 + 40 条答案评测
+
+这一轮把评测集扩到 **120 条检索 + 40 条答案**，并补了一份 badcase 分析，详细实测见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md)、[src/eval/report.md](src/eval/report.md) 与 [src/eval/badcase_analysis.md](src/eval/badcase_analysis.md)：
+
+- **检索 92 → 120 条**：新增 28 条覆盖原先没问到的考点（标注规范边界、Java 服务日志/错误、质检通过率、血弹形态与归因细节、CourseHub Excel 与权限字段）；同时修正 1 条过窄标签（“每张图平均有多少个标注框”补上 `质检报告.md` / `项目说明.md` 两份同样写了“每图 1 个目标”的来源），并在报告里披露。
+- **答案 26 → 40 条**：新增 10 条可答 + 4 条拒答，`eval/run_eval.py --check` 通过；完全命中 93.3%（28/30）、要点平均覆盖 95.0%、两套判据一致率 97.5%、加权 Kappa 0.794、拒答 10/10。
+- **检索结果**：`vec-fused` Doc@3 100.0%、Ans@3 95.8%、MRR 0.869；离线 `rerank+expand` Ans@3 95.0%、MRR 0.850；纯向量 Ans@3 80.8%。新增 28 条偏事实型单句题，难度不如原 92 条里的列举/跨表题，指标上涨不能当成模型变强，报告里已写明。
+- **坏例与修补**：答案级仍只有 Q04（六条规则表没取到）和 Q05（漏“不看面积”）两处；检索级 5/120 未进 Ans@3，集中在小节标题丢失、表格被切散和缺陷编号不在切片头，下一轮改切片策略，不调单题权重。
+
+<details>
+<summary>2026-12-23 更新（历史）：92 条评测 + RRF + 同义扩展 + 切片级引用与拒答</summary>
 
 这一轮在原有词法检索/向量通道/结构重排之上补了四件事，详细实测见 [src/eval/retrieval_92_report.md](src/eval/retrieval_92_report.md)：
 
@@ -20,6 +30,7 @@
 - **切片级引用 + 低分拒答**：上下文和答案依据都带 `[S1] 切片#id · 文件 > 小节`；`guard.py` 用未知英文词与 IDF 加权覆盖度（阈值 0.18）拒答，92 条域内问题 0 误拒，10 条域外问题拒掉 7 条（GIL/Kubernetes/Redis/天气/做菜/米哈游学历/运动类），未拒的 3 条是字面规则的已知边界。`citation_check.py` 支持按 `detail.slices` 只核对所引切片。
 
 复现：`python eval_rag.py --compare --rerank --expand --rrf --k 3` 和 `pytest test_guard_and_fusion.py test_stream.py test_gateway.py test_incremental_index.py test_trace_report.py test_loadtest_gateway.py`（43 passed）。
+</details>
 
 ## 一键启动
 
@@ -65,34 +76,34 @@
 
 ## 评测
 
-`questions.jsonl` 当前 **92 条**问题（2026-12-19 从 20 条扩到 40 条，2026-12-23 再扩到 92 条；旧集存档 `eval/questions_20_v1.jsonl`），每条标两样东西：该命中的文件（可多个）、答案里必须出现的字符串。最新全量结果见 [src/eval/retrieval_92_report.md](src/eval/retrieval_92_report.md)，下面 20 条口径的表格是历史评测记录。两个指标：
-
-- **Doc@k**：top-k 里有切片来自预期文件 —— 检索找对地方了
-- **Ans@k**：top-k 里有切片**既**来自预期文件**又**含答案关键词 —— 找到能回答的那段了
-
-只要 Ans 不达标，后面接多好的模型都白搭，所以先量这个。
+`questions.jsonl` 当前 **120 条**问题（2026-12-19 从 20 条扩到 40 条，2026-12-23 扩到 92 条，2026-12-26 扩到 120 条；旧集存档 `eval/questions_20_v1.jsonl`），每条标两样东西：该命中的文件（可多个）、答案里必须出现的字符串。最新全量结果见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md)，下面先给 120 条口径的结果，旧 20 条口径的表格留在历史段落里：
 
 | 打分 | Doc@1 | Doc@3 | Ans@1 | Ans@3 | MRR |
-|---|---|---|---|---|---|
-| TF-IDF 余弦 | 90.0% | 100% | 70.0% | 95.0% | 0.817 |
-| BM25 | 85.0% | 100% | 70.0% | 95.0% | 0.825 |
-| **融合（采用）** | **90.0%** | **100%** | **75.0%** | **95.0%** | **0.842** |
+|---|---:|---:|---:|---:|---:|
+| tfidf | 90.0% | 97.5% | 71.7% | 90.8% | 0.804 |
+| bm25 | 90.8% | 99.2% | 75.8% | 92.5% | 0.835 |
+| hybrid | 89.2% | 99.2% | 75.0% | 92.5% | 0.828 |
+| rerank | 88.3% | 98.3% | 75.8% | 93.3% | 0.835 |
+| rerank+expand | 90.0% | 97.5% | 77.5% | 95.0% | 0.850 |
+| vec（纯向量） | 75.8% | 96.7% | 53.3% | 80.8% | 0.664 |
+| **vec-fused** | **94.2%** | **100.0%** | **80.0%** | **95.8%** | **0.869** |
+| rrf | 94.2% | 98.3% | 80.0% | 90.8% | 0.851 |
 
-> 上表是**旧 20 条**口径（历史对照，保留原样，不代表当前水平）。**当前口径是 92 条**（2026-12-23 扩集实测，`python eval_rag.py --compare --rerank --expand --rrf --k 3` → [src/eval/retrieval_92_report.md](src/eval/retrieval_92_report.md)）：同义扩展 + 结构重排 Ans@3 **92.4%** / MRR **0.817**（离线零依赖、可复现，作默认备选）；vec-fused（BM25 + 向量等权）Ans@3 **93.5%** / MRR **0.848**，需 embedding API、离线不可复现，不作首选。评测集自 40 条扩到 92 条后，词法基线 Ans@3 从旧集的 95% 降到 88%～90%，说明新题更细更难，不是靠原题刷高分。
+> 120 条口径下离线默认备选仍是“同义扩展 + 结构重排”（Ans@3 95.0% / MRR 0.850）；`vec-fused` 综合最高但需 embedding API。新增 28 条偏事实型单句题，指标较 92 条上涨不代表模型更强，详见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md) 与 [src/eval/badcase_analysis.md](src/eval/badcase_analysis.md)。历史 20 条结果：hybrid 的 Ans@3 95.0% / MRR 0.842，重排 100% / 0.858。
 
-复现：`python eval_rag.py --compare`
+复现：`python eval_rag.py --compare --rerank --expand --rrf --k 3`
 
 ### 答案出处核验
 
-26 条答案级评测里，「依据落在预期文件」是 19/20（95%）。但出处文件对，不等于答案里每个数字都有出处：Q09 的答案混进了 `390ms → 2.9ms`，依据只标了 `banana_api.md`（该文件只有 334ms），真实出处在测试用例与缺陷记录。`src_ok` 这一项查不出这种错位。
+40 条答案级评测里，「依据落在预期文件」是 29/30（96.7%）。但出处文件对，不等于答案里每个数字都有出处：Q09 的答案混进了 `390ms → 2.9ms`，依据只标了 `banana_api.md`（该文件只有 334ms），真实出处在测试用例与缺陷记录。`src_ok` 这一项查不出这种错位。
 
 `citation_check.py` 补这一层：逐条抽答案里的数字，回查它标注的依据切片原文里是否字面出现，同时检查出处文件是否存在、拒答类答案是否夹带数字。
 
 | 项 | 值 |
 |---|---|
-| 答案总数 | 26 |
-| 含数字的答案 | 15 |
-| 数字全部可溯源 | 14 |
+| 答案总数 | 40 |
+| 含数字的答案 | 21 |
+| 数字全部可溯源 | 20 |
 | 存在无出处数字 | 1（Q09：390、2.9） |
 
 ```bash
@@ -106,10 +117,10 @@ python citation_check.py --selftest       # 四类问题用内置样例验证触
 
 | 评什么 | 脚本 | 主要结果 |
 |---|---|---|
-| 答案对不对 | `eval/run_eval.py` | 26 条（20 可答 / 6 拒答），完全命中 90%，要点平均覆盖 92.5%，两套判据一致率 96.2%、加权 Kappa 0.79 |
+| 答案对不对 | `eval/run_eval.py` | 40 条（30 可答 / 10 拒答），完全命中 93.3%，要点平均覆盖 95.0%，两套判据一致率 97.5%、加权 Kappa 0.794、拒答 10/10 |
 | 工具调用合不合规 | `eval/agent_eval.py` | 8 条任务：2026-12-22 改前跑三次完成率均 5/8；修补检索截断/切片合并并加约数拦截后复评 **7/8（87.5%，单次观测）**，工具选择 8/8，平均 1.5 轮；A3 仍只写“24 张降至 8 张”没写 23.1% |
 
-两份报告的结论、踩过的坑与评测集的三次修正记录在 [eval/README.md](src/eval/README.md)，方法梳理在 [docs/评测方法.md](src/docs/评测方法.md)；五层测试用例（检索 92 条 / 答案 26 条 / Agent 8 条（改前 3 次 + 改后复评 1 次）/ 护栏 12 条 / SSE 7 条）的设计方法、判定与实测结果在 [docs/智能体测试用例设计.md](src/docs/智能体测试用例设计.md)。另外用 AnythingLLM Desktop v1.21.0（generic-openai → 智谱 glm-4-flash + embedding-2，LanceDB）对香蕉项目 6 份文档做了 7 题实测：完全正确 2 题、重试后基本正确 1 题、错误 1 题、部分正确 3 题，对照与原始输出见 [docs/anythingllm_对比实测.md](src/docs/anythingllm_对比实测.md) 与 [eval/anythingllm_实测原始输出.json](src/eval/anythingllm_实测原始输出.json)。
+两份报告的结论、踩过的坑与评测集修正记录在 [eval/README.md](src/eval/README.md)，方法梳理在 [docs/评测方法.md](src/docs/评测方法.md)；五层测试用例（检索 120 条 / 答案 40 条 / Agent 8 条（改前 3 次 + 改后复评 1 次）/ 护栏 12 条 / SSE 7 条）的设计方法、判定与实测结果在 [docs/智能体测试用例设计.md](src/docs/智能体测试用例设计.md)。另外用 AnythingLLM Desktop v1.21.0（generic-openai → 智谱 glm-4-flash + embedding-2，LanceDB）对香蕉项目 6 份文档做了 7 题实测：完全正确 2 题、重试后基本正确 1 题、错误 1 题、部分正确 3 题，对照与原始输出见 [docs/anythingllm_对比实测.md](src/docs/anythingllm_对比实测.md) 与 [eval/anythingllm_实测原始输出.json](src/eval/anythingllm_实测原始输出.json)。
 
 ## 向量检索通道（实测未采用）
 
@@ -131,9 +142,9 @@ python eval_rag.py --compare --vec                 # 并入向量与融合两路
 
 仅向量这一版明显弱于词法。语料是术语密集的短切片（`0.80`、`letterbox`、`D-002`），词面重合本身就是强信号，2048 维向量把这些精确词压掉了。
 
-**92 条口径下**（见 [src/eval/retrieval_92_report.md](src/eval/retrieval_92_report.md)）：纯向量 vec Doc@1 **78.3%**、Ans@3 **81.5%**、MRR **0.659**（旧 20 条口径记的是 90.0% / 0.692，两套数字来自不同评测集，不能直接对比）；vec-fused（BM25 + 向量等权）Doc@1 **93.5%**、Ans@3 **93.5%**、MRR **0.848**；RRF（BM25 + TF-IDF + 向量三路）Doc@1 **92.4%**、Ans@3 **90.2%**、MRR **0.833**。语义通道适合做补充而不是替代——默认仍用词法 hybrid（同义扩展 + 结构重排 Ans@3 92.4% / MRR 0.817），向量通道保留为可选。
+**120 条口径下**（见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md)）：纯向量 vec Doc@1 **75.8%**、Ans@3 **80.8%**、MRR **0.664**（旧 20 条口径记的是 90.0% / 0.692，两套数字来自不同评测集，不能直接对比）；vec-fused（BM25 + 向量等权）Doc@1 **94.2%**、Ans@3 **95.8%**、MRR **0.869**；RRF（BM25 + TF-IDF + 向量三路）Doc@1 **94.2%**、Ans@3 **90.8%**、MRR **0.851**。语义通道适合做补充而不是替代——默认仍用词法（同义扩展 + 结构重排 Ans@3 95.0% / MRR 0.850），向量通道保留为可选。
 
-评测集旧版只有 20 条，1 条就是 5 个百分点，上面两处差异各来自单条问题，不做显著性结论，也不为单条去调融合权重。评测集自 20 条扩到 40 条、再扩到 92 条后，同样不针对新题调权重（92 条下同义扩展 + 结构重排 Ans@3 92.4% / MRR 0.817，见 `eval/retrieval_92_report.md`；40 条那轮结果留在 `eval/retrieval_expand_report.md` 作历史对照）。未接入向量数据库（Milvus / Pinecone）与近似索引（HNSW / IVF）：128 条切片用暴力 KNN 单次查询中位 16ms，加索引层没有收益。
+评测集旧版只有 20 条，1 条就是 5 个百分点，上面两处差异各来自单条问题，不做显著性结论，也不为单条去调融合权重。评测集自 20 条扩到 40 条、92 条、120 条后，同样不针对新题调权重（当前 120 条下同义扩展 + 结构重排 Ans@3 95.0% / MRR 0.850，见 `eval/retrieval_120_report.md`；40 条和 92 条结果分别留在 `eval/retrieval_expand_report.md`、`eval/retrieval_92_report.md` 作历史对照）。未接入向量数据库（Milvus / Pinecone）与近似索引（HNSW / IVF）：128 条切片用暴力 KNN 单次查询中位 16ms，加索引层没有收益。
 
 ### 结构重排（可选）
 
@@ -150,7 +161,7 @@ python eval_rag.py --compare --rerank   # 四种打分对比，含 hybrid→rera
 
 > 上表为**旧 20 条**口径（历史对照，保留原样）。
 
-相对 hybrid 多命中 1 条列举型问题（旧 20 条口径下 Doc@1/Doc@3/Ans@1 均不下降，原命中 19 条一条未丢）。**92 条口径**下 rerank 的 Ans@3 89.1% → 90.2%、MRR 0.793 → 0.797，代价是 Doc@1 87.0% → 85.9%、Doc@3 97.8% → 96.7% 略降；默认链路改为「同义扩展 + 结构重排」，Ans@3 **92.4%** / MRR **0.817**。判据、参数取值与边界见 `src/docs/重排说明.md`。网页问答页策略下拉已加"融合+结构重排"。
+相对 hybrid 多命中 1 条列举型问题（旧 20 条口径下 Doc@1/Doc@3/Ans@1 均不下降，原命中 19 条一条未丢）。**120 条口径**下 rerank 的 Ans@3 92.5% → 93.3%、MRR 0.828 → 0.835，代价是 Doc@1 89.2% → 88.3%、Doc@3 99.2% → 98.3% 略降；默认链路改为「同义扩展 + 结构重排」，Ans@3 **95.0%** / MRR **0.850**。判据、参数取值与边界见 `src/docs/重排说明.md`。网页问答页策略下拉已加"融合+结构重排"。
 
 
 ## 已知缺陷
@@ -159,7 +170,7 @@ python eval_rag.py --compare --rerank   # 四种打分对比，含 hybrid→rera
 
 原因不是切片坏了，是词面对不上：答案在 `audit-rules.md` 里那张六行表格，靠列名 `类别不均衡 / 超小框 / 超大框` 匹配；而问句用的是「是查什么的」这种口语，bigram 全部落在散文段上。纯词法检索的边界就在这里——语义向量模型能解决，代价是引入模型或外部 API，这一版没有做。
 
-这条保留为已知边界，不做针对性修补：为一条 query 调权重，会让另外 19 条的排序变得不可解释。
+这条保留为已知边界，不做针对性修补：为一条 query 调权重，会让其他题目的排序变得不可解释。
 
 ## 迭代过程：两次假设被数据推翻
 
@@ -171,7 +182,7 @@ python eval_rag.py --compare --rerank   # 四种打分对比，含 hybrid→rera
 4. **真正改对的是切分单位，不是打分公式**：先按空行分段，再在段内把「连续 `|` 开头的行」单独拆成一块，表格永不切开。改完 Ans 回升。
 5. **两路融合**：TF-IDF 对「某词只出现在少数切片」敏感（编号类查询强），BM25 压得住长切片。两路量纲不同（余弦 0~1，BM25 能到十几），必须先按 max 归一化再相加，否则等于只用 BM25。
 
-另有一处问题出在评测标准本身：20 条里有 4 条把预期文件写窄了——例如「健康检查为什么要加缓存」，预期只标了 `缺陷记录.md`，但 `api.md` 里本来就写着「缓存 3 秒」，检索命中它反而被判失败。修正这 4 条后 Ans@3 从 75% 升到 95%（**旧 20 条**口径；当前 92 条口径见 [src/eval/retrieval_92_report.md](src/eval/retrieval_92_report.md)，Ans@3 92.4% / MRR 0.817）。
+另有一处问题出在评测标准本身：20 条里有 4 条把预期文件写窄了——例如「健康检查为什么要加缓存」，预期只标了 `缺陷记录.md`，但 `api.md` 里本来就写着「缓存 3 秒」，检索命中它反而被判失败。修正这 4 条后 Ans@3 从 75% 升到 95%（**旧 20 条**口径；当前 120 条口径见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md)，Ans@3 95.0% / MRR 0.850）。
 
 **这 20 个百分点不来自模型改动，来自评测口径的修正。**
 
@@ -202,7 +213,7 @@ python eval_rag.py --verbose     # 逐条看命中情况
 ## 一键重跑
 
 ```bash
-python rerun_all.py           # 六步离线评测：建索引 → 评测集自检 → 26 条答案评测 → 答案出处核验 → 92 条检索评测 → 文档质检
+python rerun_all.py           # 六步离线评测：建索引 → 评测集自检 → 40 条答案评测 → 答案出处核验 → 120 条检索评测 → 文档质检
 python rerun_all.py --vec     # 检索评测并入向量两路
 python rerun_all.py --agent   # 加跑 Agent 轨迹评测（调模型，会重写 eval/agent_report.*）
 ```
@@ -404,10 +415,10 @@ agent/multi_agent.py 多 Agent 协作：Planner + doc/db Worker + Synthesizer + 
 agent/run_log.py  运行埋点：写入 JSONL、聚合策略分布与 Agent 指标
 code_search/      代码智能检索：Java 方法级切片 + 跨文件调用边 + BM25 检索（9 条单测）
 vector_search.py  向量检索通道（embedding-3 + 余弦 KNN），评测未采用、网页可切换
-eval_rag.py       92 条检索评测与多种打分对比（旧 20 条存档 eval/questions_20_v1.jsonl）
+eval_rag.py       120 条检索评测与多种打分对比（旧 20 条存档 eval/questions_20_v1.jsonl）
 citation_check.py 答案出处核验：数字回查依据切片，可接 rerun_all
 questions.jsonl   评测集
-eval/             答案级评测（26 条 golden set + rubric）与智能体轨迹评测（8 条任务）
+eval/             答案级评测（40 条 golden set + rubric、badcase 分析）与智能体轨迹评测（8 条任务）
 corpus/           13 份原始文档
 rerun_all.py      一键重跑六步离线评测（--agent 加跑模型评测）
 docs/案例卡.md      一页版案例：问题、做法、指标、被推翻的假设、局限

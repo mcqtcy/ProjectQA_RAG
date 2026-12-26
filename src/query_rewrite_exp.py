@@ -129,7 +129,7 @@ def main():
         f"| 实验（{label}） | {pct(exp['doc1'], exp['n'])} | {pct(exp['doc3'], exp['n'])} | "
         f"{pct(exp['ans1'], exp['n'])} | {pct(exp['ans3'], exp['n'])} | {exp['mrr']:.3f} |\n",
         "## 结论\n",
-        "- 该实验基于历史 20 条规范问句（当时重排基线 Doc@3/Ans@3 均 100%，改写未带来提升）；2026-12-23 扩到 92 条后的同义扩展复测见 eval/retrieval_92_report.md（rerank+expand Ans@3 92.4%）；"
+        "- 该实验基于历史 20 条规范问句（当时重排基线 Doc@3/Ans@3 均 100%，改写未带来提升）；2026-12-26 扩到 120 条后的同义扩展复测见 eval/retrieval_120_report.md（rerank+expand Ans@3 95.0%、MRR 0.850）；"
         "因此默认检索链路保持零依赖词法+结构重排，不强行加改写层。",
     ]
     os.makedirs(os.path.dirname(OUT_MD), exist_ok=True)
