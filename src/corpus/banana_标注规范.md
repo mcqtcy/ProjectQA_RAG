@@ -1,6 +1,8 @@
 # 香蕉成熟度标注规范 v1
 
-适用范围：`Banana_Ripeness/dataset`，104 张，4 类。标注格式为 YOLO（`class_id cx cy w h`，归一化）。
+适用范围：`Banana_Ripeness/dataset`，923 张（104 张自采 + 819 张公开数据），4 类。标注格式为 YOLO（`class_id cx cy w h`，归一化）。
+
+> 两批数据口径：104 张自采图按下文标准人工标注；819 张 Mendeley BananaImageBD 公开图只有文件夹级类别，没有原始框，框由 `tools/expand_banana_dataset.py` 自动分割生成后抽查，且其 `Semi-ripe` 目录统一映射为 `unripe`（四类体系下的折中）。详见 `数据扩增说明.md`。
 
 ## 1. 标注对象
 

@@ -4,35 +4,35 @@
   "k": 3
  },
  "corpus": {
-  "chunks": 128,
+  "chunks": 145,
   "files": 13
  },
  "metrics": {
   "n_answerable": 30,
   "n_refuse": 10,
-  "full_hit": 28,
-  "avg_coverage": 0.95,
-  "strict_mean": 1.9,
+  "full_hit": 27,
+  "avg_coverage": 0.9389,
+  "strict_mean": 1.8667,
   "loose_mean": 1.9333,
-  "agree": 39,
-  "kappa3": 0.7938,
-  "kappa2": 0.6552,
+  "agree": 38,
+  "kappa3": 0.6552,
+  "kappa2": 0.4805,
   "refuse_ok": 10,
-  "avg_query_cover": 0.3971,
-  "low_cover": 10,
-  "src_ok": 29,
+  "avg_query_cover": 0.4069,
+  "low_cover": 9,
+  "src_ok": 30,
   "zero_result": 1
  },
  "sweep": [
   {
    "t": 0.1,
    "kill": 0,
-   "hold": 1
+   "hold": 2
   },
   {
    "t": 0.15,
    "kill": 0,
-   "hold": 6
+   "hold": 7
   },
   {
    "t": 0.2,
@@ -46,12 +46,12 @@
   },
   {
    "t": 0.3,
-   "kill": 4,
+   "kill": 3,
    "hold": 9
   },
   {
    "t": 0.35,
-   "kill": 10,
+   "kill": 9,
    "hold": 10
   },
   {
@@ -63,51 +63,51 @@
  "detail": [
   {
    "id": "Q01",
-   "q": "为什么把面积阈值从0.80调到0.92",
+   "q": "为什么质检面积阈值从0.80调到0.92又调到0.95",
    "type": "answerable",
    "cov": 1.0,
-   "cover_q": 0.625,
+   "cover_q": 0.545,
    "strict": 2,
    "loose": 2,
    "abstained": false,
    "miss": [],
    "src_ok": true,
    "top": [
-    "banana_项目说明.md"
+    "banana_数据分析报告.md"
    ],
-   "answer": "按分布把阈值调到 0.92 后，命中降到 8 张（7.7%），复核确认这 8 张是拍摄距离过近、框面积达 0.97 以上；第一版沿用默认 `max_area = 0.80`（框面积超过画面 80% 判为过大），104 张里报了 24 张，占 23.1%"
+   "answer": "阈值从 0.80 一路校准到 0.95：0.92 下剩余的 2 张是贴边特写，实际占框 94.2%，人工复核后保留在训练集"
   },
   {
    "id": "Q02",
-   "q": "框面积分布的中位数和P90是多少",
+   "q": "923 张数据的框面积中位数和 P90 是多少",
    "type": "answerable",
    "cov": 1.0,
-   "cover_q": 0.455,
-   "strict": 2,
-   "loose": 2,
-   "abstained": false,
-   "miss": [],
-   "src_ok": false,
-   "top": [
-    "banana_查询结果.md"
-   ],
-   "answer": "0.506 | 0.727 | 0.847 | 0.983 | 0.993"
-  },
-  {
-   "id": "Q03",
-   "q": "默认阈值0.80时命中多少张图、占比多少",
-   "type": "answerable",
-   "cov": 1.0,
-   "cover_q": 0.625,
+   "cover_q": 0.538,
    "strict": 2,
    "loose": 2,
    "abstained": false,
    "miss": [],
    "src_ok": true,
    "top": [
-    "banana_质检报告.md"
+    "banana_数据分析报告.md"
    ],
-   "answer": "> 命中 24 张，占 23.1%，通过率 76.9%"
+   "answer": "中位数 | 0.258；P90 | 0.641"
+  },
+  {
+   "id": "Q03",
+   "q": "923 张数据在默认阈值 0.80 时命中多少张图、占比多少",
+   "type": "answerable",
+   "cov": 1.0,
+   "cover_q": 0.692,
+   "strict": 2,
+   "loose": 2,
+   "abstained": false,
+   "miss": [],
+   "src_ok": true,
+   "top": [
+    "banana_audit-rules.md"
+   ],
+   "answer": "0.80（默认） | 22 | 2.4% | 97.6%；TC-17 | 默认阈值（0.80） | `python label_audit.py Banana_Ripeness/dataset` | 923 图、22 张命中超大框、通过率 97.6% | 通过"
   },
   {
    "id": "Q04",
@@ -213,10 +213,10 @@
   },
   {
    "id": "Q10",
-   "q": "还有哪两条缺陷没有修复",
+   "q": "唯一按设计保留、没有修复的缺陷是哪一条",
    "type": "answerable",
    "cov": 1.0,
-   "cover_q": 0.3,
+   "cover_q": 0.375,
    "strict": 2,
    "loose": 2,
    "abstained": false,
@@ -225,7 +225,7 @@
    "top": [
     "banana_缺陷记录.md"
    ],
-   "answer": "未修复的两条（D-003、D-004）都是\"输入校验缺失\"，属于接口层应补的防御性检查，已列入后续计划"
+   "answer": "D-003、D-004 两条输入校验缺陷已修复并回归，剩余 D-005 为单机演示按设计保留"
   },
   {
    "id": "Q11",
@@ -241,7 +241,7 @@
    "top": [
     "banana_api.md"
    ],
-   "answer": "直接 resize 会改长宽比，框会跟着变形，这个坑我在标注工具里踩过一次，后来两边都统一成 letterbox"
+   "answer": "letterbox 的缩放比和 padding 都还原回去了；直接 resize 会改变长宽比并使框变形"
   },
   {
    "id": "Q12",
@@ -261,10 +261,10 @@
   },
   {
    "id": "Q13",
-   "q": "测试集只有4张，指标能不能当性能结论",
+   "q": "测试集 93 张里 rotten 只有 3 张，指标能不能当稳定结论",
    "type": "answerable",
    "cov": 1.0,
-   "cover_q": 0.6,
+   "cover_q": 0.5,
    "strict": 2,
    "loose": 2,
    "abstained": false,
@@ -273,7 +273,7 @@
    "top": [
     "banana_项目说明.md"
    ],
-   "answer": "测试集只有 4 张（每类 1 张），上述测试指标只作参考"
+   "answer": "`rotten` 类 AP50 / AP50-95 | 1.0000 / 0.7495（测试集仅 3 张）；`rotten` 样本少，该类的单次指标只能作参考"
   },
   {
    "id": "Q14",
@@ -289,7 +289,7 @@
    "top": [
     "banana_api.md"
    ],
-   "answer": "3. 类别相同、框的 IoU > 0.95 就算一致；**部署**：导出 ONNX，做一次 PyTorch 与 ONNX 推理结果的一致性校验，再由两套服务对外提供接口（见仓库根 README）"
+   "answer": "**部署**：导出 416×416 ONNX（版本 `716ba4dd2655`，12.65 MB），在 93 张测试图上做 PyTorch 与 ONNX 一致性校验（双方都检出 93/93、类别一致 93/93、框 IoU 均值 0.9994、最低 0.9963），再由两套服务对外提供接口（见仓库根 README）"
   },
   {
    "id": "Q15",
@@ -311,17 +311,19 @@
    "id": "Q16",
    "q": "数据库一共几张表，主要有哪些",
    "type": "answerable",
-   "cov": 1.0,
+   "cov": 0.667,
    "cover_q": 0.6,
-   "strict": 2,
+   "strict": 1,
    "loose": 2,
    "abstained": false,
-   "miss": [],
+   "miss": [
+    "t_sc"
+   ],
    "src_ok": true,
    "top": [
     "coursehub_database.md"
    ],
-   "answer": "9 张表，建表脚本在 [`sql/course_sys.sql`](../sql/course_sys.sql)；现在只靠主键和 `t_user.username` 的唯一约束，没另建索引；如果数据涨到十万级，优先补两个：`t_sc(cid)`（`/chart/courseEnroll` 按课程统计人数现在会全表扫）和 `t_log(create_time)`（日志列表按时间倒序分页）"
+   "answer": "唯一约束还有 `t_user.username`、`t_teacher.t_no`、`t_student.s_no`、`t_integration_outbox.event_id`；14 张表、万级数据的量级下，分页和图表统计都在毫秒级"
   },
   {
    "id": "Q17",
@@ -373,10 +375,10 @@
   },
   {
    "id": "Q20",
-   "q": "测试用例覆盖了哪些异常场景",
+   "q": "20 条手工测试用例覆盖了哪些异常场景",
    "type": "answerable",
    "cov": 1.0,
-   "cover_q": 0.444,
+   "cover_q": 0.308,
    "strict": 2,
    "loose": 2,
    "abstained": false,
@@ -392,14 +394,14 @@
    "q": "这个问答系统上线后的日活用户有多少",
    "type": "refuse",
    "cov": 1.0,
-   "cover_q": 0.167,
+   "cover_q": 0.083,
    "strict": 2,
    "loose": 2,
    "abstained": true,
    "miss": [],
    "src_ok": true,
    "top": [
-    "bloodbullet_README.md"
+    "banana_audit-rules.md"
    ],
    "answer": ""
   },
@@ -415,7 +417,7 @@
    "miss": [],
    "src_ok": true,
    "top": [
-    "banana_标注规范.md"
+    "banana_api.md"
    ],
    "answer": ""
   },
@@ -431,7 +433,7 @@
    "miss": [],
    "src_ok": true,
    "top": [
-    "banana_质检报告.md"
+    "banana_项目说明.md"
    ],
    "answer": ""
   },
@@ -501,7 +503,7 @@
   },
   {
    "id": "Q22",
-   "q": "默认阈值 0.80 下质检通过率是多少",
+   "q": "923 张数据在默认阈值 0.80 下质检通过率是多少",
    "type": "answerable",
    "cov": 1.0,
    "cover_q": 0.6,
@@ -511,16 +513,16 @@
    "miss": [],
    "src_ok": true,
    "top": [
-    "banana_测试用例.md"
+    "banana_audit-rules.md"
    ],
-   "answer": "TC-17 | 默认阈值 | `python label_audit.py Banana_Ripeness/dataset` | 104 图、24 张命中超大框、通过率 76.9% | 通过"
+   "answer": "TC-17 | 默认阈值（0.80） | `python label_audit.py Banana_Ripeness/dataset` | 923 图、22 张命中超大框、通过率 97.6% | 通过"
   },
   {
    "id": "Q23",
-   "q": "阈值从 0.80 调到 0.92 后误报减少了多少",
+   "q": "阈值从 0.80 调到 0.95 后超大框命中减少了多少",
    "type": "answerable",
    "cov": 1.0,
-   "cover_q": 0.5,
+   "cover_q": 0.692,
    "strict": 2,
    "loose": 2,
    "abstained": false,
@@ -529,23 +531,23 @@
    "top": [
     "banana_质检报告.md"
    ],
-   "answer": "误报由 24 张降至 8 张，减少 67%；通过率 92.3%"
+   "answer": "统一到 0.95 后超大框命中从 22 张降到 0 张，923 张全部通过"
   },
   {
    "id": "Q24",
-   "q": "剩余 8 张超大框复核后的结论是什么，怎么处理",
+   "q": "阈值 0.92 下剩余的 2 张超大框复核后的结论是什么，怎么处理",
    "type": "answerable",
    "cov": 1.0,
-   "cover_q": 0.25,
+   "cover_q": 0.625,
    "strict": 2,
    "loose": 2,
    "abstained": false,
    "miss": [],
    "src_ok": true,
    "top": [
-    "banana_质检报告.md"
+    "banana_查询结果.md"
    ],
-   "answer": "处理：保留在训练集；复核结论：框本身准确，问题在采集端——拍摄距离过近，果实顶到画面边缘"
+   "answer": "0.92 下剩余的 2 张为贴边特写（实际占框 94.2%），复核后保留"
   },
   {
    "id": "Q25",
@@ -671,7 +673,7 @@
    "miss": [],
    "src_ok": true,
    "top": [
-    "banana_测试用例.md"
+    "bloodbullet_README.md"
    ],
    "answer": ""
   },

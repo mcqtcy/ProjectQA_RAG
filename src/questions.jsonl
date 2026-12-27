@@ -1,23 +1,23 @@
-{"q": "为什么把面积阈值从0.80调到0.92", "src": ["banana_质检报告.md", "banana_audit-rules.md"], "kw": "0.92"}
-{"q": "框面积分布的中位数和P90是多少", "src": ["banana_质检报告.md", "banana_查询结果.md", "banana_audit-rules.md"], "kw": "0.847"}
-{"q": "默认阈值0.80时命中多少张图、占比多少", "src": ["banana_质检报告.md", "banana_查询结果.md", "banana_audit-rules.md"], "kw": "23.1"}
+{"q": "为什么质检面积阈值从0.80调到0.92又调到0.95", "src": ["banana_质检报告.md", "banana_audit-rules.md"], "kw": "0.95"}
+{"q": "923张数据的框面积中位数和P90是多少", "src": ["banana_质检报告.md", "banana_查询结果.md", "banana_audit-rules.md", "banana_数据分析报告.md"], "kw": "0.258"}
+{"q": "923张数据在默认阈值0.80时命中多少张图、占比多少", "src": ["banana_质检报告.md", "banana_查询结果.md", "banana_audit-rules.md", "banana_数据分析报告.md"], "kw": "2.4"}
 {"q": "6条质检规则分别是查什么的", "src": ["banana_audit-rules.md"], "kw": "类别不均衡"}
 {"q": "出现白霉绿霉的香蕉算哪一类", "src": ["banana_标注规范.md"], "kw": "rotten"}
 {"q": "褐斑面积30%到70%应该判为哪一类", "src": ["banana_标注规范.md"], "kw": "overripe"}
 {"q": "D-002这个缺陷的现象和修复方法", "src": ["banana_缺陷记录.md"], "kw": "Content-Length"}
 {"q": "11MB的超大请求为什么能快速返回，不会打爆内存", "src": ["banana_缺陷记录.md"], "kw": "413"}
 {"q": "健康检查为什么要加缓存，加了几秒", "src": ["banana_缺陷记录.md", "banana_api.md"], "kw": "缓存"}
-{"q": "还有哪两条缺陷没有修复", "src": ["banana_缺陷记录.md"], "kw": "D-003"}
+{"q": "唯一按设计保留、没有修复的缺陷是哪一条", "src": ["banana_缺陷记录.md"], "kw": "D-005"}
 {"q": "为什么预处理用letterbox而不是直接resize", "src": ["banana_api.md"], "kw": "letterbox"}
 {"q": "Java版推理服务为什么不加载模型", "src": ["banana_api.md"], "kw": "转发"}
-{"q": "测试集只有4张，指标能不能当性能结论", "src": ["banana_项目说明.md"], "kw": "测试集"}
+{"q": "测试集93张但rotten只有3张，指标能不能当稳定结论", "src": ["banana_项目说明.md", "banana_api.md"], "kw": "3 张"}
 {"q": "ONNX导出之后怎么验证精度没有掉", "src": ["banana_项目说明.md", "banana_api.md"], "kw": "IoU"}
 {"q": "CourseHub的登录和菜单权限是怎么做的", "src": ["coursehub_auth-flow.md"], "kw": "Shiro"}
-{"q": "数据库一共几张表，主要有哪些", "src": ["coursehub_database.md"], "kw": "t_"}
+{"q": "数据库一共几张表，主要有哪些", "src": ["coursehub_database.md"], "kw": "14 张表"}
 {"q": "血弹的升级曲线和经验倍数是多少", "src": ["bloodbullet_README.md", "bloodbullet_改动记录.md"], "kw": "1.75"}
 {"q": "为什么把自动开枪改成瞄准偏差不超过7度才开火", "src": ["bloodbullet_改动记录.md", "bloodbullet_README.md"], "kw": "7"}
 {"q": "一局最多能拿几个词条", "src": ["bloodbullet_README.md"], "kw": "词条"}
-{"q": "16条测试用例分别覆盖哪些场景", "src": ["banana_测试用例.md"], "kw": "并发"}
+{"q": "20条手工测试用例覆盖了哪些异常场景", "src": ["banana_测试用例.md"], "kw": "413"}
 {"q": "遮挡超过一半的果实还要不要标注", "src": ["banana_标注规范.md"], "kw": "遮挡"}
 {"q": "标注框能不能把阴影也画进去", "src": ["banana_标注规范.md"], "kw": "阴影"}
 {"q": "拿不准的样本怎么处理，能不能进训练集", "src": ["banana_标注规范.md"], "kw": "doubt"}
@@ -32,34 +32,34 @@
 {"q": "选课表为什么用联合主键不加自增id", "src": ["coursehub_database.md"], "kw": "联合主键"}
 {"q": "为什么没有建t_permission权限表", "src": ["coursehub_database.md"], "kw": "t_permission"}
 {"q": "删除教师和删除学生的外键策略有什么不同", "src": ["coursehub_database.md"], "kw": "SET NULL"}
-{"q": "数据涨到十万级要优先补哪两个索引", "src": ["coursehub_database.md"], "kw": "t_sc(cid)"}
-{"q": "香蕉框面积和类别之间是不是相关的", "src": ["banana_数据分析报告.md"], "kw": "相关"}
+{"q": "CourseHub课程列表人数列和日志分页分别用了哪个索引", "src": ["coursehub_database.md"], "kw": "idx_sc_cid"}
+{"q": "923张扩增数据里框面积和类别还相关吗", "src": ["banana_数据分析报告.md", "banana_查询结果.md", "banana_质检报告.md"], "kw": "0.345"}
 {"q": "血弹的死亡结算分哪三段、每屏回答什么", "src": ["bloodbullet_README.md"], "kw": "三段式"}
 {"q": "击杀返还算法为什么改成按实际打进敌人身上的血", "src": ["bloodbullet_改动记录.md"], "kw": "cost_taken"}
 {"q": "血弹0.9.3把哪三个词条削弱了", "src": ["bloodbullet_改动记录.md"], "kw": "狂热"}
 {"q": "D-006里P90不一致最后是怎么处理的", "src": ["banana_缺陷记录.md"], "kw": "0.847"}
-{"q": "valid 和 test 子集各有几张图", "src": ["banana_查询结果.md", "banana_项目说明.md"], "kw": "valid"}
-{"q": "四个类别各有多少个标注框", "src": ["banana_数据分析报告.md", "banana_查询结果.md"], "kw": "各 26"}
-{"q": "每张图平均有多少个标注框", "src": ["banana_数据分析报告.md", "banana_查询结果.md", "banana_质检报告.md", "banana_项目说明.md"], "kw": "每图 1 个目标"}
-{"q": "框面积的最小值和最大值分别是多少", "src": ["banana_数据分析报告.md", "banana_查询结果.md"], "kw": "0.506"}
-{"q": "框面积的 P95 是多少", "src": ["banana_质检报告.md", "banana_数据分析报告.md", "banana_查询结果.md"], "kw": "0.983"}
-{"q": "阈值调到 0.85 时超大框会命中几张", "src": ["banana_质检报告.md", "banana_查询结果.md", "banana_数据分析报告.md"], "kw": "10"}
-{"q": "为什么最终阈值取 0.92 而不是 0.90", "src": ["banana_数据分析报告.md"], "kw": "余量"}
-{"q": "四类香蕉里哪一类的平均框面积最小", "src": ["banana_数据分析报告.md", "banana_查询结果.md"], "kw": "0.671"}
-{"q": "面积超过 0.92 的 8 张问题图都属于哪些类别", "src": ["banana_数据分析报告.md", "banana_质检报告.md"], "kw": "unripe"}
-{"q": "标注框中心点的平均坐标是多少", "src": ["banana_数据分析报告.md", "banana_查询结果.md"], "kw": "0.504"}
-{"q": "有多少比例的标注框中心落在画面 x 轴 0.4 到 0.6 之间", "src": ["banana_数据分析报告.md"], "kw": "97.1%"}
+{"q": "923张数据里valid和test子集各有几张图", "src": ["banana_质检报告.md", "banana_查询结果.md", "banana_数据分析报告.md"], "kw": "93"}
+{"q": "四个类别各有多少个标注框", "src": ["banana_数据分析报告.md", "banana_查询结果.md"], "kw": "442"}
+{"q": "每张图平均有多少个标注框", "src": ["banana_数据分析报告.md", "banana_查询结果.md"], "kw": "1.00"}
+{"q": "923张数据框面积的最小值和最大值分别是多少", "src": ["banana_质检报告.md", "banana_查询结果.md", "banana_数据分析报告.md"], "kw": "0.942"}
+{"q": "923张数据框面积的P95是多少", "src": ["banana_质检报告.md", "banana_查询结果.md", "banana_数据分析报告.md"], "kw": "0.740"}
+{"q": "923张数据上阈值调到0.85时超大框会命中几张", "src": ["banana_质检报告.md", "banana_查询结果.md", "banana_audit-rules.md", "banana_数据分析报告.md"], "kw": "4"}
+{"q": "923张数据为什么最终阈值取0.95而不是0.92", "src": ["banana_质检报告.md", "banana_audit-rules.md", "banana_数据分析报告.md"], "kw": "贴边特写"}
+{"q": "扩增后的四类里哪一类的平均框面积最大", "src": ["banana_数据分析报告.md", "banana_查询结果.md"], "kw": "0.671"}
+{"q": "阈值0.92时剩下的2张超大框是什么情况", "src": ["banana_质检报告.md", "banana_audit-rules.md", "banana_查询结果.md"], "kw": "贴边特写"}
+{"q": "923张数据标注框中心点的平均坐标是多少", "src": ["banana_数据分析报告.md", "banana_查询结果.md"], "kw": "0.494"}
+{"q": "923张数据里有多少比例的框中心落在画面x轴0.4到0.6之间", "src": ["banana_数据分析报告.md", "banana_查询结果.md"], "kw": "92.3%"}
 {"q": "表皮塌陷发黑但没有霉斑应该判哪一类", "src": ["banana_标注规范.md"], "kw": "rotten"}
-{"q": "标注规范 v1 覆盖了多少张图片", "src": ["banana_标注规范.md"], "kw": "104"}
+{"q": "扩增后的标注规范v1覆盖了多少张图片", "src": ["banana_标注规范.md"], "kw": "923"}
 {"q": "Java 服务连续调用两次健康检查，第二次耗时多少", "src": ["banana_测试用例.md", "banana_缺陷记录.md"], "kw": "2.9ms"}
 {"q": "11MB 的超大请求被拒绝时返回什么状态码、耗时多久", "src": ["banana_测试用例.md", "banana_缺陷记录.md"], "kw": "4.6ms"}
 {"q": "Python 后端停掉以后 Java 推理接口返回什么状态码", "src": ["banana_测试用例.md", "banana_缺陷记录.md", "banana_api.md"], "kw": "503"}
-{"q": "D-003 缺陷的具体问题是什么", "src": ["banana_缺陷记录.md", "banana_测试用例.md"], "kw": "类别 id 越界"}
-{"q": "D-004 建议对不合法的 Content-Type 返回什么状态码", "src": ["banana_缺陷记录.md"], "kw": "415"}
+{"q": "D-003缺陷最后修复了吗、具体问题是什么", "src": ["banana_缺陷记录.md"], "kw": "已修复"}
+{"q": "D-004缺陷最后修复了吗、不合法的Content-Type返回什么状态码", "src": ["banana_缺陷记录.md"], "kw": "415"}
 {"q": "Java 服务的 /stats 统计在进程重启后会怎样", "src": ["banana_缺陷记录.md"], "kw": "归零"}
-{"q": "训练 YOLOv8n 时 CPU 训练了多少轮", "src": ["banana_项目说明.md"], "kw": "50"}
-{"q": "验证集的 mAP50 是多少", "src": ["banana_项目说明.md", "banana_质检报告.md"], "kw": "0.995"}
-{"q": "测试集的 mAP50-95 是多少", "src": ["banana_项目说明.md"], "kw": "0.510"}
+{"q": "新版扩增训练YOLOv8n用了多少轮、输入尺寸多大", "src": ["banana_项目说明.md"], "kw": "416"}
+{"q": "扩增模型测试集mAP50是多少", "src": ["banana_项目说明.md"], "kw": "0.9298"}
+{"q": "扩增模型测试集mAP50-95是多少", "src": ["banana_项目说明.md"], "kw": "0.8176"}
 {"q": "Python 版和 Java 版推理服务分别监听哪个端口", "src": ["banana_api.md"], "kw": "8000"}
 {"q": "Java 版推理服务用了哪些第三方依赖", "src": ["banana_api.md"], "kw": "无第三方依赖"}
 {"q": "推理接口一次请求能上传多张图片吗", "src": ["banana_api.md"], "kw": "一次只收一张"}
@@ -75,7 +75,7 @@
 {"q": "Controller 方法抛异常时 AOP 操作日志还会记录吗", "src": ["coursehub_auth-flow.md"], "kw": "异常也会走切面"}
 {"q": "访问日志会记录 404 这类不存在的请求吗", "src": ["coursehub_auth-flow.md"], "kw": "404 也记"}
 {"q": "Shiro 过滤链里 /** 配置了哪两个过滤器", "src": ["coursehub_auth-flow.md"], "kw": "authc,menu"}
-{"q": "CourseHub 的密码是怎么存的，为什么同一个密码密文不一样", "src": ["coursehub_auth-flow.md"], "kw": "MD5(明文 + salt)"}
+{"q": "CourseHub的密码现在怎么存，为什么同一个密码密文不一样", "src": ["coursehub_auth-flow.md", "coursehub_database.md"], "kw": "BCrypt"}
 {"q": "选课成绩表 t_sc 的 score 为 NULL 表示什么", "src": ["coursehub_database.md"], "kw": "还没录"}
 {"q": "玩家初始生命和最大生命是多少", "src": ["bloodbullet_README.md"], "kw": "120"}
 {"q": "每次开枪会消耗多少点生命", "src": ["bloodbullet_README.md"], "kw": "3"}
@@ -98,13 +98,13 @@
 {"q": "Java 服务的请求日志写到哪个文件，每条记录包含哪些字段", "src": ["banana_测试用例.md", "banana_api.md"], "kw": "requests.csv"}
 {"q": "Python 版推理服务的接口文档页面路径是什么", "src": ["banana_测试用例.md"], "kw": "/docs"}
 {"q": "并发 4 个健康检查请求的预期结果是什么", "src": ["banana_测试用例.md"], "kw": "全部返回 200"}
-{"q": "默认阈值 0.80 下质检通过率是多少", "src": ["banana_质检报告.md", "banana_audit-rules.md"], "kw": "76.9%"}
-{"q": "阈值从 0.80 调到 0.92 后误报减少了多少", "src": ["banana_质检报告.md"], "kw": "67%"}
-{"q": "剩余 8 张超大框复核后的结论是什么，怎么处理", "src": ["banana_质检报告.md"], "kw": "保留在训练集"}
+{"q": "923张数据在默认阈值0.80下质检通过率是多少", "src": ["banana_质检报告.md", "banana_audit-rules.md", "banana_数据分析报告.md"], "kw": "97.6%"}
+{"q": "阈值从0.80调到0.95后超大框命中从几张降到几张", "src": ["banana_质检报告.md", "banana_audit-rules.md", "banana_数据分析报告.md"], "kw": "0 张"}
+{"q": "阈值0.92下剩余的2张超大框复核后怎么处理", "src": ["banana_质检报告.md", "banana_audit-rules.md", "banana_数据分析报告.md"], "kw": "保留"}
 {"q": "六条质检规则里哪些是确定错误，哪些只是提示", "src": ["banana_audit-rules.md"], "kw": "确定的错误"}
-{"q": "rotten 类 AP50 为 0 的真实原因是什么", "src": ["banana_质检报告.md", "banana_项目说明.md"], "kw": "类别定义存在歧义"}
-{"q": "面积和类别相关带来的捷径风险怎么缓解", "src": ["banana_数据分析报告.md"], "kw": "统一拍摄距离"}
-{"q": "数据构图高度一致会带来什么泛化风险", "src": ["banana_数据分析报告.md"], "kw": "复杂背景"}
+{"q": "旧版104张模型rotten类AP50为0的原因现在怎么解释", "src": ["banana_项目说明.md"], "kw": "判定边界未明确"}
+{"q": "扩增后面积和类别仍相关带来的捷径风险怎么缓解", "src": ["banana_数据分析报告.md"], "kw": "统一拍摄距离"}
+{"q": "923张数据构图高度一致会带来什么泛化风险", "src": ["banana_数据分析报告.md"], "kw": "复杂背景"}
 {"q": "血弹最核心的机制用一句话怎么说", "src": ["bloodbullet_README.md"], "kw": "开枪消耗玩家生命"}
 {"q": "12 波和 15 波之后击杀回血分别打几折", "src": ["bloodbullet_README.md"], "kw": "0.45"}
 {"q": "冲锋者的生命值、速度和伤害是多少", "src": ["bloodbullet_README.md"], "kw": "430"}

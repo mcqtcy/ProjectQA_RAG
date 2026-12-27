@@ -2,7 +2,7 @@
 
 ## 测试分层与数量
 
-CourseHub 共三层自动化测试：JUnit 5 单元测试 76 条（14 个测试类：MD5UtilTest 9、UserServiceImplTest 10、MenuAuthorizationFilterTest 5、MenuAuthorizationFilterEnrollAccessTest 5、CourseTimeConflictTest 5、CourseControllerEnrollmentTest 3、EnrollPolicyTest 8、EnrollApplyStateMachineTest 5、IntegrationSignerTest 6、OutboxPolicyTest 7、PasswordUtilTest 3、ButtonPermissionCatalogTest 3、OutboxClaimServiceTest 3、OutboxDispatcherTest 4）；pytest + requests 接口自动化 34 条；Playwright + pytest UI 自动化 9 条。三层合计 119 条，形成单元、接口、UI 的金字塔结构。
+CourseHub 共三层自动化测试：JUnit 5 单元测试 78 条（15 个测试类：MD5UtilTest 9、UserServiceImplTest 10、MenuAuthorizationFilterTest 5、MenuAuthorizationFilterEnrollAccessTest 5、CourseTimeConflictTest 5、CourseControllerEnrollmentTest 3、EnrollPolicyTest 8、EnrollApplyStateMachineTest 5、IntegrationSignerTest 6、OutboxPolicyTest 7、PasswordUtilTest 3、ButtonPermissionCatalogTest 3、OutboxClaimServiceTest 3、OutboxDispatcherTest 4、CourseOwnershipGuardTest 2）；pytest + requests 接口自动化 38 条（原 13 条 + 选课审批 10 条 + 安全与权限 14 条 + 容量防超卖 1 条）；Playwright + pytest UI 自动化 9 条。三层合计 125 条，形成单元、接口、UI 的金字塔结构。
 
 ## 环境与隔离
 
@@ -14,7 +14,7 @@ CourseHub 共三层自动化测试：JUnit 5 单元测试 76 条（14 个测试�
 
 ## 接口自动化重点用例
 
-认证：未登录访问 `/sc/myCourses` 重定向 `/login`；未知账号登录失败；学生登录访问 `/home`。权限：学生访问 `/student/list`、`/teacher/list`、`/sc/add`、`/log/operationList` 均 403；学生调用 `/sc/batchInput` 被权限过滤器拦截 403；教师录入非本人课程 403 越权拦截。选课业务：cid 9 选课成功变为 5 门；cid 15 返回 code=409 时间冲突；退课恢复 4 门；重复选课、课程不存在、已有成绩不可退返回统一业务错误；教师成绩搜索与批量录入越界分数校验。
+认证：未登录访问 `/sc/myCourses` 重定向 `/login`；未知账号登录失败；学生登录访问 `/home`。权限：学生访问 `/student/list`、`/teacher/list`、`/sc/add`、`/log/operationList` 均 403；学生调用 `/sc/batchInput` 被权限过滤器拦截 403；教师录入非本人课程 403 越权拦截。选课业务：cid 9 选课成功变为 5 门；cid 15 返回 code=409 时间冲突；退课恢复 4 门；重复选课、课程不存在、已有成绩不可退返回统一业务错误；教师成绩搜索与批量录入越界分数校验。容量与审批：10 个学生并发抢 3 个名额恰好 3 成功、7 个返回 409；审批流覆盖提交、撤回、通过、驳回与越权拦截；安全用例 14 条覆盖安全响应头、Cookie 属性、越权与注入探针。
 
 ## UI 自动化重点用例
 

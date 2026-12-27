@@ -2,17 +2,27 @@
 
 ![CI](https://github.com/mcqtcy/ProjectQA_RAG/actions/workflows/ci.yml/badge.svg)
 
-> **English TL;DR** — A zero-dependency document QA system over 13 Markdown files (128 chunks): pure-stdlib Chinese bigram indexing, TF-IDF/BM25 dual recall with structural reranking, 120-question retrieval evaluation and 40-answer evaluation (95.0% key-point coverage, weighted Kappa 0.794), citation checks, an SSE streaming answer endpoint (`POST /ask/stream`) with extractive fallback, guardrail tests and a six-step offline regression (~2s per run). Runs in GitHub Actions CI on push and weekly.
+> **English TL;DR** — A zero-dependency document QA system over 13 Markdown files (145 chunks): pure-stdlib Chinese bigram indexing, TF-IDF/BM25 dual recall with structural reranking, 120-question retrieval evaluation and 40-answer evaluation (90.0% full-hit, 93.9% key-point coverage, weighted Kappa 0.655), citation checks, an SSE streaming answer endpoint (`POST /ask/stream`) with extractive fallback, guardrail tests and a six-step offline regression (~2s per run). Runs in GitHub Actions CI on push and weekly.
 
-把三个项目的 13 份 Markdown 文档（128 条切片）做成可检索的知识库。问「为什么把阈值从 0.80 调到 0.92」，返回原文段落并标注出处（文件 > 小节），而不是让模型凭印象回答。
+把三个项目的 13 份 Markdown 文档（145 条切片）做成可检索的知识库。问「为什么把阈值从 0.80 调到 0.92」，返回原文段落并标注出处（文件 > 小节），而不是让模型凭印象回答。
 
-> 语料为 2026-12-19 的项目文档快照：香蕉项目 104 张阶段（阈值 0.92，当前仓库已扩到 923 张、阈值 0.95），CourseHub 同期版本（密码存 MD5(明文 + 每用户独立 salt)、9 张表；当前 CourseHub 已改为 BCrypt 强度 10 + 老账号 MD5 懒升级、14 张表与按钮级权限）。本仓库保留快照以复现 120 条检索评测与历史对照，问答结果涉及这两个项目时以各自现行仓库为准（快照中的 CourseHub 三层测试为 JUnit 76 / 接口 34 / UI 9 = 119 条，现行口径为 78 / 38 / 9 = 125 条）。
+> 语料已于 2026-12-27 同步到三个项目的最新仓库文档：香蕉项目 923 张（train 737 / valid 93 / test 93，阈值 0.95，ONNX `716ba4dd2655`），CourseHub 14 张表（BCrypt 强度 10 + 老账号 MD5 懒升级，JUnit 78 / 接口 38 / UI 9 = 125 条），血弹 0.9.3（pytest 25 条、12 条缺陷单）。问答结果涉及三个项目时以各自现行仓库为准；历史 128 条切片口径的评测结果仅作为旧快照对照保留。
 
 **检索层全部手写，零第三方依赖，纯 Python 标准库。**
 
+## 2026-12-27 更新：语料同步最新项目事实并重跑全部评测
+
+旧语料快照里的香蕉 104 张、CourseHub 9 张表（MD5）、旧测试数已全部替换为当前仓库口径，13 份文档重建为 **145 条切片**；`questions.jsonl` 改写 33 条涉及旧数字的题干/关键词，`golden_set.jsonl` 改写 10 条可答题；`vectors.json` 按 145 条重建（145 条 / 23865 token）。详细实测见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md)、[src/eval/report.md](src/eval/report.md)、[src/eval/badcase_analysis.md](src/eval/badcase_analysis.md) 与 [src/eval/出处核验报告.md](src/eval/出处核验报告.md)：
+
+- **检索（120 条，145 切片）**：`rerank+expand`（离线默认备选）Doc@1 90.8%、Doc@3 97.5%、Ans@1 75.8%、Ans@3 95.0%、MRR 0.844；`vec-fused` Doc@1 93.3%、Doc@3 99.2%、Ans@1 76.7%、Ans@3 92.5%、MRR 0.838；`rrf` Doc@1 93.3%、Doc@3 99.2%、Ans@1 77.5%、Ans@3 92.5%、MRR 0.843；纯向量 `vec` Ans@3 80.0%。
+- **答案（40 条，30 可答 + 10 拒答）**：完全命中 90.0%（27/30）、要点平均覆盖 93.9%、严格判据 1.867 / 宽松判据 1.933、两套判据一致率 95.0%（38/40）、加权 Kappa 0.655、二值 Kappa 0.480、拒答 10/10、依据落在预期文件 30/30。
+- **失分与坏例**：答案级失分 Q04（未答出）、Q05（漏“不看面积”）、Q16（漏 `t_sc`），仍是“没取到/没取全”而非编造；检索级 `rerank+expand` 仍有 6/120 未进 Ans@3，根因集中在表格/标题切片边界。
+- **出处核验**：40 条中含数字 22 条，数字全部可溯源 17 条（77.3%），5 条有缺口（Q01、Q03、Q09、Q14、Q22），出处文件缺失 0 条。
+- **测试知识库 `qa_kb`**：同步 CourseHub 78/38/9 与香蕉 20 条手工/17 条接口/pytest 49 条，重建 27 切片，10 题 Recall@3 1.0000、Top1 1.0000、KeywordHit 1.0000。
+
 ## 2026-12-26 更新：120 条检索 + 40 条答案评测
 
-这一轮把评测集扩到 **120 条检索 + 40 条答案**，并补了一份 badcase 分析，详细实测见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md)、[src/eval/report.md](src/eval/report.md) 与 [src/eval/badcase_analysis.md](src/eval/badcase_analysis.md)：
+以下为 2026-12-26 历史记录（当时语料为 128 条切片、旧事实快照）；最新结果以上节为准。这一轮把评测集扩到 **120 条检索 + 40 条答案**，并补了一份 badcase 分析，详细实测见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md)、[src/eval/report.md](src/eval/report.md) 与 [src/eval/badcase_analysis.md](src/eval/badcase_analysis.md)：
 
 - **检索 92 → 120 条**：新增 28 条覆盖原先没问到的考点（标注规范边界、Java 服务日志/错误、质检通过率、血弹形态与归因细节、CourseHub Excel 与权限字段）；同时修正 1 条过窄标签（“每张图平均有多少个标注框”补上 `质检报告.md` / `项目说明.md` 两份同样写了“每图 1 个目标”的来源），并在报告里披露。
 - **答案 26 → 40 条**：新增 10 条可答 + 4 条拒答，`eval/run_eval.py --check` 通过；完全命中 93.3%（28/30）、要点平均覆盖 95.0%、两套判据一致率 97.5%、加权 Kappa 0.794、拒答 10/10。
@@ -29,7 +39,7 @@
 - **三路 RRF**：`vector_search.search_rrf` 把 BM25、TF-IDF、向量三路按名次融合（`1/(60+rank)`），不受原始分数量纲影响；RRF Doc@1 **92.4%**、MRR **0.833**、Ans@3 90.2%；按 max 归一化的 vec-fused Ans@3 **93.5%** 仍最高，因此两者都保留为可选策略。
 - **切片级引用 + 低分拒答**：上下文和答案依据都带 `[S1] 切片#id · 文件 > 小节`；`guard.py` 用未知英文词与 IDF 加权覆盖度（阈值 0.18）拒答，92 条域内问题 0 误拒，10 条域外问题拒掉 7 条（GIL/Kubernetes/Redis/天气/做菜/米哈游学历/运动类），未拒的 3 条是字面规则的已知边界。`citation_check.py` 支持按 `detail.slices` 只核对所引切片。
 
-复现：`python eval_rag.py --compare --rerank --expand --rrf --k 3` 和 `pytest test_guard_and_fusion.py test_stream.py test_gateway.py test_incremental_index.py test_trace_report.py test_loadtest_gateway.py`（43 passed）。
+复现：`python eval_rag.py --compare --vec --rrf --rerank --expand --k 3` 和 `pytest test_guard_and_fusion.py test_stream.py test_gateway.py test_incremental_index.py test_trace_report.py test_loadtest_gateway.py`（43 passed）。
 </details>
 
 ## 一键启动
@@ -52,7 +62,7 @@
 
 三条理由：
 
-1. **语料规模小**。128 条切片，倒排索引就是一个字典；引入框架等于为这点数据加一层调度，出问题时定位成本高于收益。
+1. **语料规模小**。145 条切片，倒排索引就是一个字典；引入框架等于为这点数据加一层调度，出问题时定位成本高于收益。
 2. **相似度要能逐行解释**。TF 取 `1+log(tf)` 乘 idf、L2 归一化后点积，每个系数都能指到具体代码行；换成框架，这一层只剩一个 `similarity_search` 调用，参数调不动，也说不出为什么是这个结果。
 3. **中文分词没有现成可用**。不引入 jieba，用字符二元组处理：`阈值校准` 切成 `阈值/值校/校准`，配合 idf 加权满足检索需要。这一步直接决定召回质量，框架会遮蔽实现细节。
 
@@ -76,35 +86,35 @@
 
 ## 评测
 
-`questions.jsonl` 当前 **120 条**问题（2026-12-19 从 20 条扩到 40 条，2026-12-23 扩到 92 条，2026-12-26 扩到 120 条；旧集存档 `eval/questions_20_v1.jsonl`），每条标两样东西：该命中的文件（可多个）、答案里必须出现的字符串。最新全量结果见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md)，下面先给 120 条口径的结果，旧 20 条口径的表格留在历史段落里：
+`questions.jsonl` 当前 **120 条**问题（2026-12-27 已按最新语料重写 33 条题干/关键词）（2026-12-19 从 20 条扩到 40 条，2026-12-23 扩到 92 条，2026-12-26 扩到 120 条；旧集存档 `eval/questions_20_v1.jsonl`），每条标两样东西：该命中的文件（可多个）、答案里必须出现的字符串。最新全量结果见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md)，下面先给 120 条口径的结果，旧 20 条口径的表格留在历史段落里：
 
 | 打分 | Doc@1 | Doc@3 | Ans@1 | Ans@3 | MRR |
 |---|---:|---:|---:|---:|---:|
-| tfidf | 90.0% | 97.5% | 71.7% | 90.8% | 0.804 |
-| bm25 | 90.8% | 99.2% | 75.8% | 92.5% | 0.835 |
-| hybrid | 89.2% | 99.2% | 75.0% | 92.5% | 0.828 |
-| rerank | 88.3% | 98.3% | 75.8% | 93.3% | 0.835 |
-| rerank+expand | 90.0% | 97.5% | 77.5% | 95.0% | 0.850 |
-| vec（纯向量） | 75.8% | 96.7% | 53.3% | 80.8% | 0.664 |
-| **vec-fused** | **94.2%** | **100.0%** | **80.0%** | **95.8%** | **0.869** |
-| rrf | 94.2% | 98.3% | 80.0% | 90.8% | 0.851 |
+| tfidf | 89.2% | 97.5% | 70.8% | 90.8% | 0.803 |
+| bm25 | 90.0% | 98.3% | 74.2% | 94.2% | 0.832 |
+| hybrid | 88.3% | 98.3% | 71.7% | 92.5% | 0.814 |
+| rerank | 87.5% | 96.7% | 72.5% | 93.3% | 0.821 |
+| rerank+expand | 90.8% | 97.5% | 75.8% | **95.0%** | 0.844 |
+| vec（纯向量） | 77.5% | 96.7% | 59.2% | 80.0% | 0.682 |
+| vec-fused | 93.3% | 99.2% | 76.7% | 92.5% | 0.838 |
+| **rrf** | **93.3%** | **99.2%** | **77.5%** | 92.5% | **0.843** |
 
-> 120 条口径下离线默认备选仍是“同义扩展 + 结构重排”（Ans@3 95.0% / MRR 0.850）；`vec-fused` 综合最高但需 embedding API。新增 28 条偏事实型单句题，指标较 92 条上涨不代表模型更强，详见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md) 与 [src/eval/badcase_analysis.md](src/eval/badcase_analysis.md)。历史 20 条结果：hybrid 的 Ans@3 95.0% / MRR 0.842，重排 100% / 0.858。
+> 120 条口径、145 条最新语料下，离线默认备选仍是“同义扩展 + 结构重排”（Ans@3 95.0% / MRR 0.844）；`rrf`/`vec-fused` 的 Doc@1、Doc@3 最高（93.3%/99.2%），但 `rrf` 的 Ans@3 为 92.5%，`vec-fused` 需 embedding API。详见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md) 与 [src/eval/badcase_analysis.md](src/eval/badcase_analysis.md)。历史 20 条结果：hybrid 的 Ans@3 95.0% / MRR 0.842，重排 100% / 0.858。
 
 复现：`python eval_rag.py --compare --rerank --expand --rrf --k 3`
 
 ### 答案出处核验
 
-40 条答案级评测里，「依据落在预期文件」是 29/30（96.7%）。但出处文件对，不等于答案里每个数字都有出处：Q09 的答案混进了 `390ms → 2.9ms`，依据只标了 `banana_api.md`（该文件只有 334ms），真实出处在测试用例与缺陷记录。`src_ok` 这一项查不出这种错位。
+40 条答案级评测里，「依据落在预期文件」是 30/30（100%）。但出处文件对，不等于答案里每个数字都有出处：本轮 Q01 的 `94.2%`、Q03/Q22 的 `17`、Q09 的 `390/2.9`、Q14 的 `0.9994/0.9963` 在各自标注的依据文件里找不到字面出处（其中不少数字在同项目其他文档里真实存在，属于切片归属错位）。`src_ok` 这一项查不出这种错位。
 
 `citation_check.py` 补这一层：逐条抽答案里的数字，回查它标注的依据切片原文里是否字面出现，同时检查出处文件是否存在、拒答类答案是否夹带数字。
 
 | 项 | 值 |
 |---|---|
 | 答案总数 | 40 |
-| 含数字的答案 | 21 |
-| 数字全部可溯源 | 20 |
-| 存在无出处数字 | 1（Q09：390、2.9） |
+| 含数字的答案 | 22 |
+| 数字全部可溯源 | 17（77.3%） |
+| 存在无出处数字 | 5（Q01、Q03、Q09、Q14、Q22） |
 
 ```bash
 python citation_check.py                  # 核验并写 eval/出处核验报告.md
@@ -117,14 +127,14 @@ python citation_check.py --selftest       # 四类问题用内置样例验证触
 
 | 评什么 | 脚本 | 主要结果 |
 |---|---|---|
-| 答案对不对 | `eval/run_eval.py` | 40 条（30 可答 / 10 拒答），完全命中 93.3%，要点平均覆盖 95.0%，两套判据一致率 97.5%、加权 Kappa 0.794、拒答 10/10 |
+| 答案对不对 | `eval/run_eval.py` | 40 条（30 可答 / 10 拒答），完全命中 90.0%，要点平均覆盖 93.9%，两套判据一致率 95.0%、加权 Kappa 0.655、拒答 10/10 |
 | 工具调用合不合规 | `eval/agent_eval.py` | 8 条任务：2026-12-22 改前跑三次完成率均 5/8；修补检索截断/切片合并并加约数拦截后复评 **7/8（87.5%，单次观测）**，工具选择 8/8，平均 1.5 轮；A3 仍只写“24 张降至 8 张”没写 23.1% |
 
 两份报告的结论、踩过的坑与评测集修正记录在 [eval/README.md](src/eval/README.md)，方法梳理在 [docs/评测方法.md](src/docs/评测方法.md)；五层测试用例（检索 120 条 / 答案 40 条 / Agent 8 条（改前 3 次 + 改后复评 1 次）/ 护栏 12 条 / SSE 7 条）的设计方法、判定与实测结果在 [docs/智能体测试用例设计.md](src/docs/智能体测试用例设计.md)。另外用 AnythingLLM Desktop v1.21.0（generic-openai → 智谱 glm-4-flash + embedding-2，LanceDB）对香蕉项目 6 份文档做了 7 题实测：完全正确 2 题、重试后基本正确 1 题、错误 1 题、部分正确 3 题，对照与原始输出见 [docs/anythingllm_对比实测.md](src/docs/anythingllm_对比实测.md) 与 [eval/anythingllm_实测原始输出.json](src/eval/anythingllm_实测原始输出.json)。
 
 ## 向量检索通道（实测未采用）
 
-`vector_search.py` 用 `embedding-3` 给 128 条切片生成 2048 维向量（建库消耗 19212 token），余弦相似度取 top-k；融合那路是 BM25 与向量各自按 max 归一化后等权相加。`rag_core` 未改动，仍为零依赖、纯离线，这一层单独负责调接口与 KNN，返回结构与 `search()` 一致，评测共用同一套指标。
+`vector_search.py` 用 `embedding-3` 给 145 条切片生成 2048 维向量（2026-12-27 重建消耗 23865 token），余弦相似度取 top-k；融合那路是 BM25 与向量各自按 max 归一化后等权相加。`rag_core` 未改动，仍为零依赖、纯离线，这一层单独负责调接口与 KNN，返回结构与 `search()` 一致，评测共用同一套指标。
 
 ```bash
 python vector_search.py --build                    # 建库，落 vectors.json（已 gitignore）
@@ -142,9 +152,9 @@ python eval_rag.py --compare --vec                 # 并入向量与融合两路
 
 仅向量这一版明显弱于词法。语料是术语密集的短切片（`0.80`、`letterbox`、`D-002`），词面重合本身就是强信号，2048 维向量把这些精确词压掉了。
 
-**120 条口径下**（见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md)）：纯向量 vec Doc@1 **75.8%**、Ans@3 **80.8%**、MRR **0.664**（旧 20 条口径记的是 90.0% / 0.692，两套数字来自不同评测集，不能直接对比）；vec-fused（BM25 + 向量等权）Doc@1 **94.2%**、Ans@3 **95.8%**、MRR **0.869**；RRF（BM25 + TF-IDF + 向量三路）Doc@1 **94.2%**、Ans@3 **90.8%**、MRR **0.851**。语义通道适合做补充而不是替代——默认仍用词法（同义扩展 + 结构重排 Ans@3 95.0% / MRR 0.850），向量通道保留为可选。
+**120 条口径下**（145 条切片，见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md)）：纯向量 vec Doc@1 **77.5%**、Ans@3 **80.0%**、MRR **0.682**（旧 20 条口径记的是 90.0% / 0.692，两套数字来自不同评测集，不能直接对比）；vec-fused（BM25 + 向量等权）Doc@1 **93.3%**、Ans@3 **92.5%**、MRR **0.838**；RRF（BM25 + TF-IDF + 向量三路）Doc@1 **93.3%**、Ans@3 **92.5%**、MRR **0.843**。语义通道适合做补充而不是替代——默认仍用词法（同义扩展 + 结构重排 Ans@3 95.0% / MRR 0.844），向量通道保留为可选。
 
-评测集旧版只有 20 条，1 条就是 5 个百分点，上面两处差异各来自单条问题，不做显著性结论，也不为单条去调融合权重。评测集自 20 条扩到 40 条、92 条、120 条后，同样不针对新题调权重（当前 120 条下同义扩展 + 结构重排 Ans@3 95.0% / MRR 0.850，见 `eval/retrieval_120_report.md`；40 条和 92 条结果分别留在 `eval/retrieval_expand_report.md`、`eval/retrieval_92_report.md` 作历史对照）。未接入向量数据库（Milvus / Pinecone）与近似索引（HNSW / IVF）：128 条切片用暴力 KNN 单次查询中位 16ms，加索引层没有收益。
+评测集旧版只有 20 条，1 条就是 5 个百分点，上面两处差异各来自单条问题，不做显著性结论，也不为单条去调融合权重。评测集自 20 条扩到 40 条、92 条、120 条后，同样不针对新题调权重（当前 120 条下同义扩展 + 结构重排 Ans@3 95.0% / MRR 0.844，见 `eval/retrieval_120_report.md`；40 条和 92 条结果分别留在 `eval/retrieval_expand_report.md`、`eval/retrieval_92_report.md` 作历史对照）。未接入向量数据库（Milvus / Pinecone）与近似索引（HNSW / IVF）：145 条切片用暴力 KNN 单次查询仍在毫秒级，加索引层没有收益。
 
 ### 结构重排（可选）
 
@@ -161,7 +171,7 @@ python eval_rag.py --compare --rerank   # 四种打分对比，含 hybrid→rera
 
 > 上表为**旧 20 条**口径（历史对照，保留原样）。
 
-相对 hybrid 多命中 1 条列举型问题（旧 20 条口径下 Doc@1/Doc@3/Ans@1 均不下降，原命中 19 条一条未丢）。**120 条口径**下 rerank 的 Ans@3 92.5% → 93.3%、MRR 0.828 → 0.835，代价是 Doc@1 89.2% → 88.3%、Doc@3 99.2% → 98.3% 略降；默认链路改为「同义扩展 + 结构重排」，Ans@3 **95.0%** / MRR **0.850**。判据、参数取值与边界见 `src/docs/重排说明.md`。网页问答页策略下拉已加"融合+结构重排"。
+相对 hybrid 多命中 1 条列举型问题（旧 20 条口径下 Doc@1/Doc@3/Ans@1 均不下降，原命中 19 条一条未丢）。**120 条口径、145 条切片**下 rerank 的 Ans@3 92.5% → 93.3%、MRR 0.814 → 0.821，代价是 Doc@1 88.3% → 87.5%、Doc@3 98.3% → 96.7% 略降；默认链路改为「同义扩展 + 结构重排」，Ans@3 **95.0%** / MRR **0.844**。判据、参数取值与边界见 `src/docs/重排说明.md`。网页问答页策略下拉已加"融合+结构重排"。
 
 
 ## 已知缺陷
@@ -182,14 +192,14 @@ python eval_rag.py --compare --rerank   # 四种打分对比，含 hybrid→rera
 4. **真正改对的是切分单位，不是打分公式**：先按空行分段，再在段内把「连续 `|` 开头的行」单独拆成一块，表格永不切开。改完 Ans 回升。
 5. **两路融合**：TF-IDF 对「某词只出现在少数切片」敏感（编号类查询强），BM25 压得住长切片。两路量纲不同（余弦 0~1，BM25 能到十几），必须先按 max 归一化再相加，否则等于只用 BM25。
 
-另有一处问题出在评测标准本身：20 条里有 4 条把预期文件写窄了——例如「健康检查为什么要加缓存」，预期只标了 `缺陷记录.md`，但 `api.md` 里本来就写着「缓存 3 秒」，检索命中它反而被判失败。修正这 4 条后 Ans@3 从 75% 升到 95%（**旧 20 条**口径；当前 120 条口径见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md)，Ans@3 95.0% / MRR 0.850）。
+另有一处问题出在评测标准本身：20 条里有 4 条把预期文件写窄了——例如「健康检查为什么要加缓存」，预期只标了 `缺陷记录.md`，但 `api.md` 里本来就写着「缓存 3 秒」，检索命中它反而被判失败。修正这 4 条后 Ans@3 从 75% 升到 95%（**旧 20 条**口径；当前 120 条口径见 [src/eval/retrieval_120_report.md](src/eval/retrieval_120_report.md)，Ans@3 95.0% / MRR 0.844）。
 
 **这 20 个百分点不来自模型改动，来自评测口径的修正。**
 
 ## 怎么跑
 
 ```bash
-python build_index.py            # 全量建索引（128 条切片，约 1 秒）
+python build_index.py            # 全量建索引（145 条切片，约 1 秒）
 python build_index.py --incremental   # 增量建索引：按文件 sha256 只重切变更/新增文件，未改的复用旧切片
 python ask.py "为什么把阈值从0.80调到0.92"
 python eval_rag.py --compare     # 三种打分对比
@@ -220,7 +230,7 @@ python rerun_all.py --agent   # 加跑 Agent 轨迹评测（调模型，会重�
 
 每步独立子进程，单步失败不中断后续，末尾统一汇总。默认步骤不调模型、不改写报告，只由各脚本刷新自己的产物；`--agent` 因调用 glm-4-flash 单独列为开关。实测六步全过约 2 秒内完成，跑完 `eval/report.md` 与入库版本逐字一致。
 
-建索引时排除 `corpus/README.md`（目录说明，不是语料），材料固定为 13 份文档、128 条切片；否则重跑会把说明文件切进去，指标漂移。
+建索引时排除 `corpus/README.md`（目录说明，不是语料），材料固定为 13 份文档、145 条切片（2026-12-27 新语料口径）；否则重跑会把说明文件切进去，指标漂移。
 
 **增量索引（2026-12-19）**：`build_index.py --incremental` 读取现有 `index.json`，按文件内容 sha256 比对——未改动的文件直接复用旧切片（`reused_files`），只重切变更/新增的文件（`rebuilt_files`），已删除的文件移除（`removed_files`），df/idf 仍按全量切片重算；旧索引没有 `doc_hashes` 时自动退化为全量重建。实测对当前语料执行一次：重建 0 个、复用 13 个。单测 6 条（无变更全复用 / 改一个只重切一个 / 新增 / 删除 / 与全量重建结果逐项一致 / 旧索引退化），`python -m unittest test_incremental_index -v`。限制：切片参数（MAX_CHUNK / OVERLAP / TITLE_BOOST）变了必须全量重建；索引仍是整文件写入，不是磁盘级追加。
 
@@ -348,7 +358,7 @@ python kb_admin.py        # 然后打开 http://127.0.0.1:8766
 - **置信度用覆盖率，不用 score。** 融合分是按各路最大值归一化的，top-1 恒在 1.0 附近，拿它判断"这次检索靠不靠谱"没有意义。覆盖率是查询 token 在首条命中切片里的占比，绝对值。
 - **切片不足会被丢弃。** 入库按二级标题分组、空行分段，每段需不短于 30 字（`rag_core.MIN_CHUNK`）。上传返回的 `added` 为 0 时页面会提示原因，避免"提示上传成功、其实检索不到"。
 
-实测：13 份文档 128 条切片、索引 460 KB；上传一份两小节的文档得到 2 条切片，检索 top-1 命中、覆盖率 0.7；正文过短的文件返回 `added=0` 并提示；`viewer` 上传返回 403。标签与查询日志落 `kb_meta.json`，已 gitignore。
+实测：13 份文档 145 条切片、索引约 537 KB；上传一份两小节的文档得到 2 条切片，检索 top-1 命中、覆盖率 0.7；正文过短的文件返回 `added=0` 并提示；`viewer` 上传返回 403。标签与查询日志落 `kb_meta.json`，已 gitignore。
 
 并发下修过一个问题：查询日志由每个请求线程直接 `open(..., 'w')` 重写，多个线程同时写会把文件截断，另一线程读到半个 JSON，解析异常从请求处理里抛出后连接被直接关闭，客户端只看到 `RemoteDisconnected`。压测在 8 并发时错误率 30%。改为整段加锁、写临时文件再原子替换、日志保留上限 2000 条，并把解析失败降级为空元数据，复测三档并发错误率均为 0。完整数据见 `BloodBullet_Game/测试文档/自动化/性能与上传测试报告.md`。
 

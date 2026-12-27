@@ -23,11 +23,19 @@ Python 返回模型信息：
   "status": "ok",
   "backend": "onnxruntime",
   "model": "model.onnx",
+  "model_version": "716ba4dd2655",
+  "input_size": 416,
+  "model_size_bytes": 12143749,
   "classes": { "0": "unripe", "1": "ripe", "2": "overripe", "3": "rotten" }
 }
 ```
 
 Java 返回自己的状态，外加 Python 后端在不在。这个探测结果缓存 3 秒——一开始每次都同步探一次，健康检查要等 300 多毫秒（实测首次 334ms），缓存之后回到毫秒级。
+
+### `GET /model/version` 与 `GET /model.onnx`
+
+- `/model/version` 返回 `model_version`（sha256 前 12 位）、完整 `sha256`、`input_size`、`size_bytes`、`backend`；小程序/客户端可用它判断本地模型缓存是否过期。
+- `/model.onnx` 返回 ONNX 文件（当前版本 `716ba4dd2655`，输入 `[1,3,416,416]`，输出 `[1,8,3549]`，约 12.65 MB），响应头带 `ETag`、`X-Model-Version` 与 `Cache-Control: no-cache`。
 
 ### `POST /predict`
 
@@ -38,6 +46,7 @@ Java 返回自己的状态，外加 Python 后端在不在。这个探测结果�
   "filename": "banana_01.jpg",
   "image_size": [1280, 960],
   "backend": "onnxruntime",
+  "model_version": "716ba4dd2655",
   "num_detections": 1,
   "detections": [
     {
@@ -55,26 +64,32 @@ Java 返回自己的状态，外加 Python 后端在不在。这个探测结果�
 
 | 字段 | 说明 |
 |---|---|
-| `bbox_xyxy` | 原图坐标，不是 640×640 的输入坐标。letterbox 的缩放比和 padding 都还原回去了 |
+| `bbox_xyxy` | 原图坐标，不是 416×416 的输入坐标。letterbox 的缩放比和 padding 都还原回去了 |
 | `inference_ms` | 端到端，含解码、预处理、推理、NMS |
+| `model_version` | 本次推理所用模型的版本号（sha256 前 12 位），与 `/health`、`/model/version` 一致 |
 | `detections` | 按置信度降序。没有目标时是空数组，`num_detections` 为 0 |
 
-预处理用 letterbox（等比缩到 640、其余补边），同时把缩放比和偏移记下来，推理完再把框换算回原图。直接 resize 会改长宽比，框会跟着变形，这个坑我在标注工具里踩过一次，后来两边都统一成 letterbox。
+预处理用 letterbox（等比缩到 416、其余补边），同时记录缩放比与偏移，推理后把框换算回原图。直接 resize 会改变长宽比并使框变形；标注工具曾出现框偏移，两端现已统一为 letterbox。
 
 ## 错误码
 
 | 码 | 什么情况 | 哪版会返回 |
 |---|---|---|
-| `400` | 图片解析不了（不是图片、文件损坏、格式不支持） | 两版 |
-| `404` | 路径不存在 | Java |
-| `405` | 方法不对，比如用 GET 请求 `/predict` | Java |
-| `413` | 请求体超限 | Java |
+| `400` | 图片解析不了（空文件、不是图片、格式损坏） | 两版 |
+| `404` | 路径不存在 | 两版 |
+| `405` | 方法不对，比如用 GET 请求 `/predict` | 两版 |
+| `413` | 请求体超过 10MB 上限 | 仅 Java（Python 侧不设请求体上限，靠部署层限制） |
+| `415` | Content-Type 既不是 `image/*` 也不是 `application/octet-stream` | 两版 |
+| `422` | 缺 `file` 字段或表单校验失败 | 仅 Python（FastAPI 自动校验） |
 | `500` | 内部异常（Python 侧推理报错） | 两版 |
 | `502` | Java 转发失败 | Java |
 | `503` | Python 后端连不上 | Java |
 | `504` | Python 后端超时 | Java |
 
-错误体统一是 `{"error": "<原因>"}`。
+错误体有两种形状：
+
+- Java 的全部错误、以及 Python 的 `400 / 415 / 500`，统一是 `{"error": "<原因>"}`；
+- Python 的 `404 / 405 / 422` 由 FastAPI 默认处理，返回 `{"detail": ...}`：405 带 `Allow: POST` 响应头，422 的 `detail` 是校验错误数组（缺字段时 `loc` 为 `["body", "file"]`、`type` 为 `missing`）。
 
 Java 侧把 502 / 503 / 504 分开，是因为这三种情况处理方式完全不同：502 是转发层自己的问题，503 是后端进程没了，504 是后端卡住了。合成一个 500 的话，排障就得翻日志，不能先看一眼状态码。
 
@@ -90,6 +105,6 @@ Java 侧把 502 / 503 / 504 分开，是因为这三种情况处理方式完全�
 
 ## 已知的限制
 
-- 测试集 4 张，mAP50 = 0.622、`rotten` 的 AP50 = 0 只能说明链路是通的，不能当效果结论；
+- 新测试集 93 张（其中 rotten 只有 3 张），水平镜像跨 split 修复并重训后新模型 mAP50 = 0.9298、mAP50-95 = 0.8176、Precision = 0.9154、Recall = 0.9245；rotten 的 AP50 = 1.0000、AP50-95 = 0.7495，仅作小样本参考，不能当稳定能力；
 - Java 版不持模型，Python 后端停了它就只剩 `/health` 能用，这是有意划的边界；
 - `/predict` 一次只收一张图，没做 batch。

@@ -14,7 +14,7 @@
 
 ## 修复方案与回归
 
-修复：`ScoreMapper.findSelectedCourses` 的 SELECT 增加 `c.day_of_week, c.start_section, c.end_section`；按 `sql/course_sys.sql` 恢复 15 门课的星期/节次种子值（例如 cid 9 与 cid 15 均为周五 1-2 节，Java 程序设计为周一 1-2 节）；清理测试残留选课记录恢复 sid=1 基线 4 门（cid 1/5/6/7）。回归：修复后选课时间冲突稳定返回 code=409；JUnit 5 32/32 通过，Playwright UI 9/9 通过，接口自动化 13/13 通过；新增并发用例验证同一学生并发选课的数据一致性（含两门冲突课程并发只成功一门）。
+修复：`ScoreMapper.findSelectedCourses` 的 SELECT 增加 `c.day_of_week, c.start_section, c.end_section`；按 `sql/course_sys.sql` 恢复 15 门课的星期/节次种子值（例如 cid 9 与 cid 15 均为周五 1-2 节，Java 程序设计为周一 1-2 节）；清理测试残留选课记录恢复 sid=1 基线 4 门（cid 1/5/6/7）。回归：修复后选课时间冲突稳定返回 code=409；JUnit 5 78/78 通过，Playwright UI 9/9 通过，接口自动化 38 条套件中的冲突与并发用例通过；新增并发用例验证同一学生并发选课的数据一致性（含两门冲突课程并发只成功一门）。
 
 ## 测试启示
 
