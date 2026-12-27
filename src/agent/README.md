@@ -20,6 +20,8 @@ python agent/agent.py --verbose "质检报告开头写的脚本定位思路是�
 | `search_docs` | 检索 13 份项目文档，返回 top-k 片段和出处 | 复用 `rag_core.search`（TF-IDF/BM25/融合三路打分） |
 | `query_banana_db` | 查香蕉数据集的 7 类统计数字 | `data/banana.db`（**旧库**：104 张图/104 个框，是 104 张自采库的历史快照，不代表当前 923 张数据集现状），白名单 SQL，防注入 |
 
+> Agent 轨迹评测（`eval/agent_report.md`）也跑在这个旧库快照上，未随 923 张 / 0.95 语料重跑，只作方法示例。
+
 模型拿到的是 OpenAI 兼容的 function-calling schema，看到的只有工具名、描述和参数，
 不知道内部实现。它自己决定调用哪个、传什么参数、要不要再来一轮。
 

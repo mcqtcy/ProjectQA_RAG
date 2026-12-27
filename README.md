@@ -4,7 +4,7 @@
 
 > **English TL;DR** — A zero-dependency document QA system over 13 Markdown files (145 chunks): pure-stdlib Chinese bigram indexing, TF-IDF/BM25 dual recall with structural reranking, 120-question retrieval evaluation and 40-answer evaluation (90.0% full-hit, 93.9% key-point coverage, weighted Kappa 0.655), citation checks, an SSE streaming answer endpoint (`POST /ask/stream`) with extractive fallback, guardrail tests and a six-step offline regression (~2s per run). Runs in GitHub Actions CI on push and weekly.
 
-把三个项目的 13 份 Markdown 文档（145 条切片）做成可检索的知识库。问「为什么把阈值从 0.80 调到 0.92」，返回原文段落并标注出处（文件 > 小节），而不是让模型凭印象回答。
+把三个项目的 13 份 Markdown 文档（145 条切片）做成可检索的知识库。问「为什么把阈值从 0.80 调到 0.95」，返回原文段落并标注出处（文件 > 小节），而不是让模型凭印象回答。
 
 > 语料已于 2026-12-27 同步到三个项目的最新仓库文档：香蕉项目 923 张（train 737 / valid 93 / test 93，阈值 0.95，ONNX `716ba4dd2655`），CourseHub 14 张表（BCrypt 强度 10 + 老账号 MD5 懒升级，JUnit 78 / 接口 38 / UI 9 = 125 条），血弹 0.9.3（pytest 25 条、12 条缺陷单）。问答结果涉及三个项目时以各自现行仓库为准；历史 128 条切片口径的评测结果仅作为旧快照对照保留。
 
@@ -53,7 +53,7 @@
 | 运行看板 | 与问答页同一服务 | http://127.0.0.1:8765/runs |
 | 知识库管理页 | `启动.bat 2` | http://127.0.0.1:8766 |
 | 离线评测 | `启动.bat 3` | 终端输出，六步 |
-| 命令行提问 | `启动.bat ask 阈值为什么调到0.92` | 终端输出 |
+| 命令行提问 | `启动.bat ask 阈值为什么调到0.95` | 终端输出 |
 | 答案出处核验 | `启动.bat cite` | 终端输出 + `eval/出处核验报告.md` |
 
 ---
@@ -128,7 +128,7 @@ python citation_check.py --selftest       # 四类问题用内置样例验证触
 | 评什么 | 脚本 | 主要结果 |
 |---|---|---|
 | 答案对不对 | `eval/run_eval.py` | 40 条（30 可答 / 10 拒答），完全命中 90.0%，要点平均覆盖 93.9%，两套判据一致率 95.0%、加权 Kappa 0.655、拒答 10/10 |
-| 工具调用合不合规 | `eval/agent_eval.py` | 8 条任务：2026-12-22 改前跑三次完成率均 5/8；修补检索截断/切片合并并加约数拦截后复评 **7/8（87.5%，单次观测）**，工具选择 8/8，平均 1.5 轮；A3 仍只写“24 张降至 8 张”没写 23.1% |
+| 工具调用合不合规 | `eval/agent_eval.py` | **历史示例**：以下数字跑在 2026-12-26 旧 104 张 SQLite 快照上，未随 923 张 / 0.95 语料重跑（最新阈值口径是 0.95、超大框 0 张）。8 条任务：2026-12-22 改前跑三次完成率均 5/8；修补检索截断/切片合并并加约数拦截后复评 **7/8（87.5%，单次观测）**，工具选择 8/8，平均 1.5 轮；A3 仍只写“24 张降至 8 张”没写 23.1% |
 
 两份报告的结论、踩过的坑与评测集修正记录在 [eval/README.md](src/eval/README.md)，方法梳理在 [docs/评测方法.md](src/docs/评测方法.md)；五层测试用例（检索 120 条 / 答案 40 条 / Agent 8 条（改前 3 次 + 改后复评 1 次）/ 护栏 12 条 / SSE 7 条）的设计方法、判定与实测结果在 [docs/智能体测试用例设计.md](src/docs/智能体测试用例设计.md)。另外用 AnythingLLM Desktop v1.21.0（generic-openai → 智谱 glm-4-flash + embedding-2，LanceDB）对香蕉项目 6 份文档做了 7 题实测：完全正确 2 题、重试后基本正确 1 题、错误 1 题、部分正确 3 题，对照与原始输出见 [docs/anythingllm_对比实测.md](src/docs/anythingllm_对比实测.md) 与 [eval/anythingllm_实测原始输出.json](src/eval/anythingllm_实测原始输出.json)。
 
@@ -138,7 +138,7 @@ python citation_check.py --selftest       # 四类问题用内置样例验证触
 
 ```bash
 python vector_search.py --build                    # 建库，落 vectors.json（已 gitignore）
-python vector_search.py --query "阈值为什么调到0.92"  # 单条对比向量与融合两路
+python vector_search.py --query "阈值为什么调到0.95"  # 单条对比向量与融合两路
 python eval_rag.py --compare --vec                 # 并入向量与融合两路
 ```
 
@@ -201,7 +201,7 @@ python eval_rag.py --compare --rerank   # 四种打分对比，含 hybrid→rera
 ```bash
 python build_index.py            # 全量建索引（145 条切片，约 1 秒）
 python build_index.py --incremental   # 增量建索引：按文件 sha256 只重切变更/新增文件，未改的复用旧切片
-python ask.py "为什么把阈值从0.80调到0.92"
+python ask.py "为什么把阈值从0.80调到0.95"
 python eval_rag.py --compare     # 三种打分对比
 python eval_rag.py --verbose     # 逐条看命中情况
 ```
@@ -261,7 +261,7 @@ python web_ui.py          # 然后打开 http://127.0.0.1:8765
 ```bash
 curl -N -X POST http://127.0.0.1:8765/ask/stream \
   -H "Content-Type: application/x-www-form-urlencoded" \
-  --data-urlencode "q=为什么把阈值从0.80调到0.92" --data-urlencode "mode=hybrid"
+  --data-urlencode "q=为什么把阈值从0.80调到0.95" --data-urlencode "mode=hybrid"
 cd src && python -m unittest test_stream.py -v     # 7 条离线单测（假上游 SSE，不联网）
 ```
 
