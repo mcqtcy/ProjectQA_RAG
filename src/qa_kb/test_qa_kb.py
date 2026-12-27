@@ -33,7 +33,8 @@ class TestQaKb(unittest.TestCase):
     def test_ask_concurrency_question_hits_design_doc(self):
         result = qa_kb.ask("并发选课怎么保证只有一个人成功？", k=3)
         self.assertEqual(result["hits"][0]["source"], "03-coursehub-concurrency-backend.md")
-        self.assertIn("for update", result["answer"])
+        self.assertIn("课程行锁", result["answer"])
+        self.assertTrue(any("for update" in h["text"] for h in result["hits"]))
 
     def test_ask_ai_case_question_hits_banana_doc(self):
         result = qa_kb.ask("大模型生成了多少条测试用例？", k=3)
