@@ -1,6 +1,6 @@
 # 数据库设计
 
-14 张表，建表脚本在 [`sql/course_sys.sql`](../sql/course_sys.sql)。按用途分四组：账号与权限（4 张）、教学业务（4 张）、审计日志（2 张）、选课审批与集成（4 张）。
+14 张表，建表脚本在 [`sql/course_sys.sql`](https://github.com/mcqtcy/CourseHub/blob/main/sql/course_sys.sql)。按用途分四组：账号与权限（4 张）、教学业务（4 张）、审计日志（2 张）、选课审批与集成（4 张）。
 
 ## ER 图
 

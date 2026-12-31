@@ -97,7 +97,7 @@ sequenceDiagram
 - `ShiroConfig` 里的过滤链是 `/**` → `authc,menu`；`/login`、`/register`、`/captcha` 和静态资源走 `anon`；
 - `authc` 管有没有登录，`menu` 管能不能访问这个地址；
 - 用前缀匹配不用精确匹配，是为了让 `/course/update?id=3`、`/course/delete?id=3` 这种带参数的地址，被 `/course/list` 那条菜单一起管住，不用每个动作建一条菜单；
-- 代价：菜单层只能到页面 / 接口级；按钮级另用 `ButtonPermissionCatalog` 的权限码补上（模板按钮显隐 + `@RequiresPermissions` 后端拦截）。这点在 [database.md](database.md) 里也写了。
+- 代价：菜单层只能到页面 / 接口级；按钮级另用 `ButtonPermissionCatalog` 的权限码补上（模板按钮显隐 + `@RequiresPermissions` 后端拦截）。这点在 [coursehub_database.md](coursehub_database.md) 里也写了。
 
 ## 三、日志为什么走两条通道
 
