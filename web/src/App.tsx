@@ -12,7 +12,7 @@ interface HistoryItem {
 }
 
 const HISTORY_KEY = 'qarag.console.history';
-const EXAMPLES = ['为什么把阈值从 0.80 调到 0.92？', '六条质检规则分别是什么？', 'CourseHub 登录鉴权流程是什么？'];
+const EXAMPLES = ['为什么把阈值从 0.80 调到 0.95？', '六条质检规则分别是什么？', 'CourseHub 登录鉴权流程是什么？'];
 
 function loadHistory(): HistoryItem[] {
   try {
@@ -177,7 +177,7 @@ export default function App() {
             id="question"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="例如：为什么把阈值从 0.80 调到 0.92？"
+            placeholder="例如：为什么把阈值从 0.80 调到 0.95？"
             rows={3}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void runStream();

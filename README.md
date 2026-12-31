@@ -1,8 +1,41 @@
 # ProjectQA_RAG
 
-![CI](https://github.com/mcqtcy/ProjectQA_RAG/actions/workflows/ci.yml/badge.svg)
+[![CI](https://github.com/mcqtcy/ProjectQA_RAG/actions/workflows/ci.yml/badge.svg)](https://github.com/mcqtcy/ProjectQA_RAG/actions/workflows/ci.yml)
+![License](https://img.shields.io/badge/License-MIT-green.svg)
+![Python](https://img.shields.io/badge/Python-3.10%2B%20stdlib%20only-3776AB?logo=python&logoColor=white)
+
+> 把三个项目的 13 份 Markdown 文档（145 条切片）做成可检索的知识库：纯 Python 标准库实现中文 bigram 分词、TF-IDF / BM25 双路召回、结构重排与同义扩展，回答始终标注出处；不接模型也能离线跑。
+
+<p align="center">
+  <img src="src/docs/screenshots/web_ui.png" width="760" alt="ProjectQA_RAG 本地问答页：问题、回答与切片级出处">
+</p>
+
+| 核心数字 | 结果 |
+|---|---|
+| 语料 | 13 份项目文档、145 条切片（2026-12-27 同步最新仓库事实） |
+| 检索（120 条） | 离线主推 `rerank+expand`（同义扩展 + 结构重排）Ans@3 **95.0%**、MRR 0.844；`rrf` Doc@1 93.3% 最高、Ans@3 92.5% |
+| 答案（40 条） | 完全命中 **90.0%**、要点覆盖 93.9%、拒答 10/10、加权 Kappa 0.655 |
+| 出处核验 | 含数字答案 22 条，17 条全部可溯源（77.3%），出处文件缺失 0 条（缺口已列入报告） |
+| 工程化 | SSE 流式 `/ask/stream`、多模型网关（重试/降级/熔断/限流）、Trace 与 `/metrics`、dbgate 数据网关、代码检索、多 Agent |
+| 测试与 CI | `rerun_all.py` 六步离线回归约 2 秒；各模块 unittest 全过，GitHub Actions push + 每周定时 |
+
+**30 秒上手**（只需 Python 3.10+，零第三方依赖）：
+
+```bash
+cd src
+python rerun_all.py                                   # 六步离线回归，约 2 秒
+python ask.py "为什么把阈值从0.80调到0.95"            # 命令行提问（带出处）
+python web_ui.py                                      # 网页演示 http://127.0.0.1:8765
+```
+
+> 接入大模型是可选项：复制 `src/llm_config.example.json` 为 `src/llm_config.json` 并填 key 即可；不接时返回原文片段并标注切片级出处。
+
+<details>
+<summary><b>English TL;DR</b></summary>
 
 > **English TL;DR** — A zero-dependency document QA system over 13 Markdown files (145 chunks): pure-stdlib Chinese bigram indexing, TF-IDF/BM25 dual recall with structural reranking, 120-question retrieval evaluation and 40-answer evaluation (90.0% full-hit, 93.9% key-point coverage, weighted Kappa 0.655), citation checks, an SSE streaming answer endpoint (`POST /ask/stream`) with extractive fallback, guardrail tests and a six-step offline regression (~2s per run). Runs in GitHub Actions CI on push and weekly.
+
+</details>
 
 把三个项目的 13 份 Markdown 文档（145 条切片）做成可检索的知识库。问「为什么把阈值从 0.80 调到 0.95」，返回原文段落并标注出处（文件 > 小节），而不是让模型凭印象回答。
 
@@ -130,7 +163,7 @@ python citation_check.py --selftest       # 四类问题用内置样例验证触
 | 答案对不对 | `eval/run_eval.py` | 40 条（30 可答 / 10 拒答），完全命中 90.0%，要点平均覆盖 93.9%，两套判据一致率 95.0%、加权 Kappa 0.655、拒答 10/10 |
 | 工具调用合不合规 | `eval/agent_eval.py` | **历史示例**：以下数字跑在 2026-12-26 旧 104 张 SQLite 快照上，未随 923 张 / 0.95 语料重跑（最新阈值口径是 0.95、超大框 0 张）。8 条任务：2026-12-22 改前跑三次完成率均 5/8；修补检索截断/切片合并并加约数拦截后复评 **7/8（87.5%，单次观测）**，工具选择 8/8，平均 1.5 轮；A3 仍只写“24 张降至 8 张”没写 23.1% |
 
-两份报告的结论、踩过的坑与评测集修正记录在 [eval/README.md](src/eval/README.md)，方法梳理在 [docs/评测方法.md](src/docs/评测方法.md)；五层测试用例（检索 120 条 / 答案 40 条 / Agent 8 条（改前 3 次 + 改后复评 1 次）/ 护栏 12 条 / SSE 7 条）的设计方法、判定与实测结果在 [docs/智能体测试用例设计.md](src/docs/智能体测试用例设计.md)。另外用 AnythingLLM Desktop v1.21.0（generic-openai → 智谱 glm-4-flash + embedding-2，LanceDB）对香蕉项目 6 份文档做了 7 题实测：完全正确 2 题、重试后基本正确 1 题、错误 1 题、部分正确 3 题，对照与原始输出见 [docs/anythingllm_对比实测.md](src/docs/anythingllm_对比实测.md) 与 [eval/anythingllm_实测原始输出.json](src/eval/anythingllm_实测原始输出.json)。
+两份报告的结论、踩过的坑与评测集修正记录在 [eval/README.md](src/eval/README.md)，方法梳理在 [docs/评测方法.md](src/docs/评测方法.md)；五层测试用例（检索 120 条 / 答案 40 条 / Agent 8 条（改前 3 次 + 改后复评 1 次）/ 护栏 12 条 / SSE 9 条）的设计方法、判定与实测结果在 [docs/智能体测试用例设计.md](src/docs/智能体测试用例设计.md)。另外用 AnythingLLM Desktop v1.21.0（generic-openai → 智谱 glm-4-flash + embedding-2，LanceDB）对香蕉项目 6 份文档做了 7 题实测：完全正确 2 题、重试后基本正确 1 题、错误 1 题、部分正确 3 题，对照与原始输出见 [docs/anythingllm_对比实测.md](src/docs/anythingllm_对比实测.md) 与 [eval/anythingllm_实测原始输出.json](src/eval/anythingllm_实测原始输出.json)。
 
 ## 向量检索通道（实测未采用）
 
@@ -262,7 +295,7 @@ python web_ui.py          # 然后打开 http://127.0.0.1:8765
 curl -N -X POST http://127.0.0.1:8765/ask/stream \
   -H "Content-Type: application/x-www-form-urlencoded" \
   --data-urlencode "q=为什么把阈值从0.80调到0.95" --data-urlencode "mode=hybrid"
-cd src && python -m unittest test_stream.py -v     # 7 条离线单测（假上游 SSE，不联网）
+cd src && python -m unittest test_stream.py -v     # 9 条离线单测（假上游 SSE，不联网）
 ```
 
 本机 2026-12-17 实测（`glm-4-flash`，问题「为什么把阈值从0.80调到0.92？请给出依据。」）：首段 delta **1.29 秒**到达，完整 574 字用时 19.18 秒，267 个 delta，`generator=llm`，`meta.sources` 带 3 份文件与小节。协议、事件字段、测试清单与边界见 [docs/流式接口.md](src/docs/流式接口.md)。
@@ -334,7 +367,7 @@ python code_search.py query "审批 状态机 并发" --top 3
 python code_search.py callees "EnrollApplyService.review"
 ```
 
-实测（CourseHub 源码）：**71 个 Java 文件、78 个类/接口、564 个方法切片、290 条跨文件调用边**；`query "HMAC 签名 回调"` 头名 `IntegrationSigner.hmacSha256Hex`，`callees("EnrollApplyService.review")` 给出跨 3 个文件的 6 个被调方法。9 条离线单测（临时 Java 文件）。
+实测（CourseHub 源码，2026-12-31 重建索引）：**79 个 Java 文件、87 个类/接口、614 个方法切片、309 条跨文件调用边**；`query "HMAC 签名 回调"` 头名 `IntegrationSigner.hmacSha256Hex`，`callees("EnrollApplyService.review")` 给出跨 4 个文件的 6 个被调方法。9 条离线单测（临时 Java 文件）。
 
 ## 知识库管理页
 
@@ -398,7 +431,7 @@ python doc_lint.py --selftest          # 用内置坏样例验证每条规则能
 
 直接扫原始文本、不经过 Markdown 解析器：要查的正是原始结构，解析后这些信息就没了。有问题时退出码为 1，可接 CI。
 
-实测：`--selftest` 六条规则全部命中内置坏样例，正常文档零误报；三个项目 27 份文档、语料 13 份文档均 0 处问题；`--links` 在语料上报 2 处断链，是扁平化拷贝把 `../sql/course_sys.sql` 和 `database.md` 的相对路径弄断所致，原仓库中两个文件都在。
+实测：`--selftest` 六条规则全部命中内置坏样例，正常文档零误报；三个项目 27 份文档、语料 13 份文档均 0 处问题；`--links` 在语料上 0 处断链（2026-12-31 修复 `database.md` 与 `../sql/course_sys.sql` 两处相对路径后复跑通过）。
 
 ## 目录
 

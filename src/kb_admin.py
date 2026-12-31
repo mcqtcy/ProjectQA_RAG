@@ -164,7 +164,7 @@ function editTag(name){
 function renderSearch(){
   document.getElementById('tab-search').innerHTML=
     '<div class="card"><h2>检索调试（每次查询都会记入使用统计）</h2>'+
-    '<div class="row"><input id="q" style="flex:1;min-width:260px" placeholder="输入问题，例如：为什么把阈值从0.80调到0.92">'+
+    '<div class="row"><input id="q" style="flex:1;min-width:260px" placeholder="输入问题，例如：为什么把阈值从0.80调到0.95">'+
     '<button onclick="doSearch()">检索</button></div><div id="sout"></div></div>';
 }
 function doSearch(){

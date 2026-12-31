@@ -130,9 +130,9 @@ code{font-size:12px;color:var(--text-2);word-break:break-all}
   <div class="nav"><a class="on" id="nav-ask" onclick="show('ask')">检索问答</a><a id="nav-agent" onclick="show('agent')">Agent 多步轨迹</a><a id="nav-runs" onclick="show('runs')">运行看板</a></div>
   <div id="page-ask">
   <h1>项目文档问答</h1>
-  <div class="sub">13 份文档 · 128 条切片 · 可切换六种检索策略 · 答案始终可回溯到原文</div>
+  <div class="sub">13 份文档 · 145 条切片 · 可切换八种检索策略 · 答案始终可回溯到原文</div>
   <div class="bar">
-    <input type="text" id="q" placeholder="试试：为什么把阈值从0.80调到0.92" autocomplete="off">
+    <input type="text" id="q" placeholder="试试：为什么把阈值从0.80调到0.95" autocomplete="off">
     <select id="mode">
       <option value="hybrid">融合（TF-IDF+BM25）</option>
       <option value="rerank">融合+结构重排</option>
@@ -147,9 +147,9 @@ code{font-size:12px;color:var(--text-2);word-break:break-all}
     <button id="go-stream" style="background:#eef3ff;color:#3b6fed;border:1px solid #dbe6ff" onclick="askStream(document.getElementById('q').value)">流式</button>
   </div>
   <div class="samples">试试：
-    <a onclick="ask('为什么把阈值从0.80调到0.92')">阈值为什么改</a>
+    <a onclick="ask('为什么把阈值从0.80调到0.95')">阈值为什么改</a>
     <a onclick="ask('6条质检规则分别是查什么的')">质检规则</a>
-    <a onclick="ask('rotten类AP为什么是0')">rotten AP=0</a>
+    <a onclick="ask('rotten类的AP是多少')">rotten 类 AP</a>
     <a onclick="ask('选课推荐的算法是什么')">推荐算法</a>
   </div>
   <div id="out"></div>
@@ -159,12 +159,12 @@ code{font-size:12px;color:var(--text-2);word-break:break-all}
   <div class="sub">标准 Function Calling 多轮工具调用 · fact_guard 确定性防幻觉护栏 · 12 条异常兜底与护栏单测全通过（v2 结果级核验）</div>
   <div class="card">
     <h2>典型复合问题 <span class="tag">跨源：数据库 + 文档</span></h2>
-    <div class="answer">香蕉数据集里按 0.92 阈值有多少张超大框？为什么要把默认 0.80 阈值调到 0.92 而不是 0.90？</div>
+    <div class="answer">香蕉数据集里按 0.95 阈值有多少张超大框？为什么要把默认 0.80 阈值调到 0.95 而不是 0.92？</div>
   </div>
   <div class="card">
     <h2>多轮工具调用轨迹 <span class="tag ok">fact_guard 校验通过</span></h2>
-    <div class="hit"><span class="src">第 1 轮 · query_banana_db</span><span class="score">SELECT COUNT(DISTINCT image_name) FROM boxes WHERE (w * h) &gt; 0.92</span><div class="txt">返回：8 张（先拿数据库真实数字，杜绝模型凭空编造）</div></div>
-    <div class="hit"><span class="src">第 2 轮 · search_docs</span><span class="score">query: "阈值校准 0.92 0.90 0.80"</span><div class="txt">命中 banana_数据分析报告.md / banana_质检报告.md：默认 0.80 报 24 张（23.1%），面积中位数 0.727、P90 0.847；0.90 与 0.92 均为 8 张（7.7%），取 0.92 留出余量。</div></div>
+    <div class="hit"><span class="src">第 1 轮 · query_banana_db</span><span class="score">SELECT COUNT(DISTINCT image_name) FROM boxes WHERE (w * h) &gt; 0.95</span><div class="txt">返回：0 张（先拿数据库真实数字，杜绝模型凭空编造）</div></div>
+    <div class="hit"><span class="src">第 2 轮 · search_docs</span><span class="score">query: "阈值校准 0.95 0.92 0.90 0.80"</span><div class="txt">命中 banana_数据分析报告.md / banana_质检报告.md：默认 0.80 报 22 张（2.4%）；0.90 与 0.92 均为 2 张（0.2%，均为贴边特写），0.95 为 0 张、923/923 通过，采用 0.95。</div></div>
     <div class="hit"><span class="src">第 3 轮 · 汇总交付</span><span class="score">护栏核验：query_banana_db + search_docs 均在轨迹中</span><div class="txt">输出最终答案并标注工具来源；若跳过工具直接声称数据库数字，fact_guard 在当轮拦截并打回补查（见 src/agent/test_agent_guard.py 12 条单测）。</div></div>
   </div>
   </div>
@@ -214,7 +214,7 @@ function ask(q){
   document.getElementById('q').value=q;
   var mode=document.getElementById('mode').value;
   var btn=document.getElementById('go');btn.disabled=true;btn.textContent='检索中…';
-  document.getElementById('out').innerHTML='<div class="card"><h2>正在检索 128 条切片…</h2><div class="skeleton s1"></div><div class="skeleton s2"></div><div class="skeleton s3"></div></div>';
+  document.getElementById('out').innerHTML='<div class="card"><h2>正在检索 145 条切片…</h2><div class="skeleton s1"></div><div class="skeleton s2"></div><div class="skeleton s3"></div></div>';
   var xhr=new XMLHttpRequest();
   xhr.open('POST','/ask',true);
   xhr.setRequestHeader('Content-Type','application/x-www-form-urlencoded');
