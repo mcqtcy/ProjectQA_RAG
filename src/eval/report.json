@@ -75,6 +75,9 @@
    "top": [
     "banana_数据分析报告.md"
    ],
+   "slices": [
+    65
+   ],
    "answer": "阈值从 0.80 一路校准到 0.95：0.92 下剩余的 2 张是贴边特写，实际占框 94.2%，人工复核后保留在训练集"
   },
   {
@@ -91,6 +94,9 @@
    "top": [
     "banana_数据分析报告.md"
    ],
+   "slices": [
+    25
+   ],
    "answer": "中位数 | 0.258；P90 | 0.641"
   },
   {
@@ -106,6 +112,10 @@
    "src_ok": true,
    "top": [
     "banana_audit-rules.md"
+   ],
+   "slices": [
+    21,
+    48
    ],
    "answer": "0.80（默认） | 22 | 2.4% | 97.6%；TC-17 | 默认阈值（0.80） | `python label_audit.py Banana_Ripeness/dataset` | 923 图、22 张命中超大框、通过率 97.6% | 通过"
   },
@@ -127,6 +137,7 @@
    "top": [
     "banana_audit-rules.md"
    ],
+   "slices": [],
    "answer": ""
   },
   {
@@ -145,6 +156,9 @@
    "top": [
     "banana_标注规范.md"
    ],
+   "slices": [
+    40
+   ],
    "answer": "出现任一处白霉／绿霉，面积很小 | 记 `rotten`"
   },
   {
@@ -160,6 +174,9 @@
    "src_ok": true,
    "top": [
     "banana_标注规范.md"
+   ],
+   "slices": [
+    39
    ],
    "answer": "`overripe` | 过熟 | 褐／黑斑面积 30%–70%，果肉成形、无霉变"
   },
@@ -177,6 +194,9 @@
    "top": [
     "banana_缺陷记录.md"
    ],
+   "slices": [
+    55
+   ],
    "answer": "- 修复：读取前先检查 `Content-Length`，超过 10MB 直接返回 413；- 原因：`readBody()` 先 `readAllBytes()`，随后才比较 `MAX_BODY`"
   },
   {
@@ -192,6 +212,9 @@
    "src_ok": true,
    "top": [
     "banana_缺陷记录.md"
+   ],
+   "slices": [
+    55
    ],
    "answer": "- 状态：**已修复**，回归 TC-06：11MB 请求 **4.6ms** 返回 413，未发生读取"
   },
@@ -209,6 +232,10 @@
    "top": [
     "banana_api.md"
    ],
+   "slices": [
+    2,
+    46
+   ],
    "answer": "这个探测结果缓存 3 秒——一开始每次都同步探一次，健康检查要等 300 多毫秒（实测首次 334ms），缓存之后回到毫秒级；TC-03 | 健康检查-重复调用性能 | 同上 | 连续调用两次，记录耗时 | 第二次显著更快（缓存命中） | 通过（390ms → 2.9ms）"
   },
   {
@@ -224,6 +251,9 @@
    "src_ok": true,
    "top": [
     "banana_缺陷记录.md"
+   ],
+   "slices": [
+    60
    ],
    "answer": "D-003、D-004 两条输入校验缺陷已修复并回归，剩余 D-005 为单机演示按设计保留"
   },
@@ -241,6 +271,9 @@
    "top": [
     "banana_api.md"
    ],
+   "slices": [
+    5
+   ],
    "answer": "letterbox 的缩放比和 padding 都还原回去了；直接 resize 会改变长宽比并使框变形"
   },
   {
@@ -256,6 +289,9 @@
    "src_ok": true,
    "top": [
     "banana_api.md"
+   ],
+   "slices": [
+    0
    ],
    "answer": "推理 | 加载 `model.onnx`，ONNX Runtime 跑 | 不加载模型，转发给 Python 那边"
   },
@@ -273,6 +309,10 @@
    "top": [
     "banana_项目说明.md"
    ],
+   "slices": [
+    71,
+    72
+   ],
    "answer": "`rotten` 类 AP50 / AP50-95 | 1.0000 / 0.7495（测试集仅 3 张）；`rotten` 样本少，该类的单次指标只能作参考"
   },
   {
@@ -289,6 +329,9 @@
    "top": [
     "banana_api.md"
    ],
+   "slices": [
+    69
+   ],
    "answer": "**部署**：导出 416×416 ONNX（版本 `716ba4dd2655`，12.65 MB），在 93 张测试图上做 PyTorch 与 ONNX 一致性校验（双方都检出 93/93、类别一致 93/93、框 IoU 均值 0.9994、最低 0.9963），再由两套服务对外提供接口（见仓库根 README）"
   },
   {
@@ -304,6 +347,10 @@
    "src_ok": true,
    "top": [
     "coursehub_auth-flow.md"
+   ],
+   "slices": [
+    117,
+    118
    ],
    "answer": "F2->>F2: requestURI 与菜单 url 做前缀匹配；- `ShiroConfig` 里的过滤链是 `/**` → `authc,menu`"
   },
@@ -323,6 +370,9 @@
    "top": [
     "coursehub_database.md"
    ],
+   "slices": [
+    144
+   ],
    "answer": "唯一约束还有 `t_user.username`、`t_teacher.t_no`、`t_student.s_no`、`t_integration_outbox.event_id`；14 张表、万级数据的量级下，分页和图表统计都在毫秒级"
   },
   {
@@ -338,6 +388,9 @@
    "src_ok": true,
    "top": [
     "bloodbullet_改动记录.md"
+   ],
+   "slices": [
+    104
    ],
    "answer": "经验曲线 | `30 × 1.35^(等级-1)` | `35 × 1.75^(等级-1)`"
   },
@@ -355,6 +408,9 @@
    "top": [
     "bloodbullet_README.md"
    ],
+   "slices": [
+    93
+   ],
    "answer": "用模拟玩家（瞄准带 ±16px 抖动、准星偏差 ≤7° 才开枪、贴脸会后撤）连跑 6 局，输出每局波次 / 击杀 / 用时 / 阵亡率"
   },
   {
@@ -370,6 +426,9 @@
    "src_ok": true,
    "top": [
     "bloodbullet_改动记录.md"
+   ],
+   "slices": [
+    97
    ],
    "answer": "- **0.9.2**：修 5 个 bug + 1 处 HUD 布局问题，加暂停，升级曲线从\"一局拿满 12 个词条\"改成\"6~8 个\""
   },
@@ -387,6 +446,9 @@
    "top": [
     "banana_测试用例.md"
    ],
+   "slices": [
+    49
+   ],
    "answer": "- 已覆盖：状态码（200/400/404/405/413/503）、降级、日志、统计、性能回归、阈值两档"
   },
   {
@@ -403,6 +465,7 @@
    "top": [
     "banana_audit-rules.md"
    ],
+   "slices": [],
    "answer": ""
   },
   {
@@ -419,6 +482,7 @@
    "top": [
     "banana_api.md"
    ],
+   "slices": [],
    "answer": ""
   },
   {
@@ -435,6 +499,7 @@
    "top": [
     "banana_项目说明.md"
    ],
+   "slices": [],
    "answer": ""
   },
   {
@@ -451,6 +516,7 @@
    "top": [
     "coursehub_auth-flow.md"
    ],
+   "slices": [],
    "answer": ""
   },
   {
@@ -467,6 +533,7 @@
    "top": [
     "bloodbullet_改动记录.md"
    ],
+   "slices": [],
    "answer": ""
   },
   {
@@ -483,6 +550,7 @@
    "top": [
     "banana_api.md"
    ],
+   "slices": [],
    "answer": ""
   },
   {
@@ -498,6 +566,9 @@
    "src_ok": true,
    "top": [
     "banana_标注规范.md"
+   ],
+   "slices": [
+    38
    ],
    "answer": "- 只标香蕉果实本体，不标背景、托盘、手、阴影"
   },
@@ -515,6 +586,9 @@
    "top": [
     "banana_audit-rules.md"
    ],
+   "slices": [
+    48
+   ],
    "answer": "TC-17 | 默认阈值（0.80） | `python label_audit.py Banana_Ripeness/dataset` | 923 图、22 张命中超大框、通过率 97.6% | 通过"
   },
   {
@@ -530,6 +604,9 @@
    "src_ok": true,
    "top": [
     "banana_质检报告.md"
+   ],
+   "slices": [
+    65
    ],
    "answer": "统一到 0.95 后超大框命中从 22 张降到 0 张，923 张全部通过"
   },
@@ -547,6 +624,9 @@
    "top": [
     "banana_查询结果.md"
    ],
+   "slices": [
+    36
+   ],
    "answer": "0.92 下剩余的 2 张为贴边特写（实际占框 94.2%），复核后保留"
   },
   {
@@ -562,6 +642,9 @@
    "src_ok": true,
    "top": [
     "banana_audit-rules.md"
+   ],
+   "slices": [
+    12
    ],
    "answer": "1、2、5 是确定的错误，报出来直接改就行；3、4、6 只是提示，必须人工看一眼再动手"
   },
@@ -579,6 +662,9 @@
    "top": [
     "bloodbullet_README.md"
    ],
+   "slices": [
+    79
+   ],
    "answer": "> **开枪消耗玩家生命；击杀敌人才能回血"
   },
   {
@@ -594,6 +680,9 @@
    "src_ok": true,
    "top": [
     "bloodbullet_README.md"
+   ],
+   "slices": [
+    81
    ],
    "answer": "** 12 波之后击杀回血打折（0.7 倍），15 波之后打到 0.45 倍"
   },
@@ -611,6 +700,9 @@
    "top": [
     "bloodbullet_改动记录.md"
    ],
+   "slices": [
+    99
+   ],
    "answer": "散弹 | 贴脸打，一次三发覆盖一片 | 3 发 × 60% 伤害，每侧偏 9°，**总消耗不变**（3 点，每发计 1 点）；三连发 | 一次押上双倍血，三发点射 | 3 发 × 90% 伤害，间隔 0.06s，**一次扣 6 点**（每发计 2 点）"
   },
   {
@@ -626,6 +718,9 @@
    "src_ok": true,
    "top": [
     "bloodbullet_改动记录.md"
+   ],
+   "slices": [
+    102
    ],
    "answer": "3 | 一次升两级只弹一次三选一，第二级的选择被吞 | `add_xp()` 返回升级**级数**，调用处 `if add_xp(...)` 当布尔值用 | `open_upgrade(n)` 接收级数，多出来的排队 `pending_levelups`，选完自动补发下一轮"
   },
@@ -643,6 +738,9 @@
    "top": [
     "coursehub_auth-flow.md"
    ],
+   "slices": [
+    122
+   ],
    "answer": "`ExcelUtil` 包了 Apache POI，课程、学生、教师、成绩、日志五处共用："
   },
   {
@@ -659,6 +757,7 @@
    "top": [
     "coursehub_database.md"
    ],
+   "slices": [],
    "answer": ""
   },
   {
@@ -675,6 +774,7 @@
    "top": [
     "bloodbullet_README.md"
    ],
+   "slices": [],
    "answer": ""
   },
   {
@@ -691,6 +791,7 @@
    "top": [
     "banana_api.md"
    ],
+   "slices": [],
    "answer": ""
   },
   {
@@ -705,6 +806,7 @@
    "miss": [],
    "src_ok": true,
    "top": [],
+   "slices": [],
    "answer": ""
   }
  ]

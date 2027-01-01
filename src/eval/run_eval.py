@@ -60,25 +60,27 @@ def sentences(chunk):
 def extract(hits, points):
     """贪心抽取：每轮选「新增要点最多」的一句，最多 MAX_SENT 句。
 
-    返回 (句子列表, 命中的要点集合)。没有要点可覆盖时返回空列表，
-    也就是这条问题抽不出有依据的答案 —— 拒答题走的就是这条路径。
+    返回 (选中句子列表, 命中的要点集合)。每句记为 (句子, 切片 id, 来源文件)，
+    切片 id 用于出处核验时只回查该句真正来自的切片。没有要点可覆盖时返回
+    空列表，也就是这条问题抽不出有依据的答案 —— 拒答题走的就是这条路径。
     """
     cands = []
     for _, c in hits:
         for s in sentences(c):
-            cands.append((s, c["source"]))
-    chosen, covered = [], set()
+            cands.append((s, c["id"], c["source"]))
+    chosen, chosen_text, covered = [], set(), set()
     while len(chosen) < MAX_SENT:
         best, best_gain = None, 0
-        for s, src in cands:
-            if s in chosen:
+        for s, cid, src in cands:
+            if s in chosen_text:
                 continue
             gain = sum(1 for p in points if p in s and p not in covered)
             if gain > best_gain:
-                best, best_gain = (s, src), gain
+                best, best_gain = (s, cid, src), gain
         if not best:
             break
-        chosen.append(best[0])
+        chosen.append(best)
+        chosen_text.add(best[0])
         for p in points:
             if p in best[0]:
                 covered.add(p)
@@ -194,7 +196,11 @@ def main():
         ans, covered = extract(hits, row["points"])
 
         abstained = not ans          # 抽不出任何一句，就是没有依据
-        text = "；".join(ans)
+        text = "；".join(s for s, _, _ in ans)
+        cited = []
+        for _, cid, _ in ans:
+            if cid not in cited:
+                cited.append(cid)
         avoid_hit = any(a.lower() in text.lower() for a in row["avoid"]) and \
             len(covered) < len(row["points"])
         s, l, cov = judge(row, text, covered, avoid_hit, abstained)
@@ -205,7 +211,7 @@ def main():
             "strict": s, "loose": l, "abstained": abstained,
             "miss": [p for p in row["points"] if p not in covered],
             "src_ok": (not row["src"]) or any(x in row["src"] for x in srcs),
-            "top": srcs[:1], "answer": text[:200],
+            "top": srcs[:1], "slices": cited, "answer": text[:200],
         })
         if args.verbose:
             flag = "拒答" if abstained else ("满" if s == 2 else ("半" if s == 1 else "空"))
